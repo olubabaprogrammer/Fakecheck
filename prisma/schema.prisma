@@ -1,0 +1,148 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum CodeStatus {
+  UNUSED
+  CLAIMED
+  BURNED
+}
+
+enum ScanResult {
+  GENUINE
+  SUSPICIOUS
+  NOT_FOUND
+}
+
+enum FlagType {
+  MULTI_DEVICE
+  MULTI_REGION
+  REGION_MISMATCH
+  BURNED
+  NOT_FOUND_SPIKE
+}
+
+enum FlagSeverity {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum UserRole {
+  BRAND
+  REGULATOR
+}
+
+enum ReportStatus {
+  NEW
+  REVIEWED
+}
+
+model Brand {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+  batches   Batch[]
+  users     User[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  role         UserRole
+  brandId      String?
+  createdAt    DateTime @default(now())
+  brand        Brand?   @relation(fields: [brandId], references: [id], onDelete: Cascade)
+
+  @@index([brandId])
+}
+
+model Report {
+  id           String       @id @default(cuid())
+  productName  String
+  shopName     String
+  region       String
+  description  String
+  codeEntered  String?
+  createdAt    DateTime     @default(now())
+  status       ReportStatus @default(NEW)
+
+  @@index([createdAt])
+  @@index([status])
+}
+
+model Batch {
+  id             String   @id @default(cuid())
+  brandId        String
+  productName    String
+  quantity       Int
+  producedAt     DateTime
+  expectedRegion String
+  createdAt      DateTime @default(now())
+  brand          Brand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  codes          Code[]
+  flags          Flag[]
+
+  @@index([brandId])
+}
+
+model Code {
+  id             String      @id @default(cuid())
+  batchId        String
+  value          String      @unique
+  status         CodeStatus  @default(UNUSED)
+  firstScannedAt DateTime?
+  createdAt      DateTime    @default(now())
+  batch          Batch       @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  scanEvents     ScanEvent[]
+  flags          Flag[]
+
+  @@index([value])
+  @@index([batchId])
+}
+
+model Flag {
+  id        String       @id @default(cuid())
+  batchId   String?
+  codeId    String?
+  type      FlagType
+  severity  FlagSeverity
+  details   String
+  createdAt DateTime     @default(now())
+  resolved  Boolean      @default(false)
+  batch     Batch?       @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  code      Code?        @relation(fields: [codeId], references: [id], onDelete: Cascade)
+
+  @@index([batchId])
+  @@index([codeId])
+  @@index([type])
+  @@index([resolved])
+  @@index([createdAt])
+}
+
+model ScanEvent {
+  id          String     @id @default(cuid())
+  codeId      String?
+  enteredCode String
+  deviceId    String
+  message     String?
+  scannedAt   DateTime   @default(now())
+  region      String?
+  lat         Float?
+  lng         Float?
+  result      ScanResult
+  code        Code?      @relation(fields: [codeId], references: [id], onDelete: Cascade)
+
+  @@index([codeId])
+  @@index([deviceId])
+  @@index([enteredCode])
+}

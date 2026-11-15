@@ -1,0 +1,261 @@
+import { ScanResult } from "@/generated/prisma/client";
+
+import { evaluateScan, detectionThresholds } from "@/lib/detection";
+import { prisma } from "@/lib/prisma";
+import { isRegion } from "@/lib/regions";
+
+export const MAX_CODE_LENGTH = 64;
+export const FLAG_DUPLICATE_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export type VerifyInput = {
+  code: string;
+  deviceId: string;
+  region?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+};
+
+export type VerifyCodeInfo = {
+  value: string;
+  status: string;
+  productName: string;
+  brandName: string;
+  expectedRegion: string;
+};
+
+export type VerifyFlag = {
+  type: string;
+  severity: string;
+  details: string;
+};
+
+export type VerifyOutcome = {
+  result: ScanResult;
+  message: string;
+  code: VerifyCodeInfo | null;
+  flags: VerifyFlag[];
+};
+
+export type ParsedVerifyBody = {
+  code: string;
+  region: string | null;
+  lat: number | null;
+  lng: number | null;
+  deviceId: string | null;
+};
+
+/**
+ * Codes are printed on packaging in any shape, so they are compared after
+ * trimming and upper-casing.
+ */
+export function normalizeCode(value: string): string {
+  return value.trim().toUpperCase();
+}
+
+/**
+ * Validates the body of `POST /api/verify`.
+ */
+export function parseVerifyBody(
+  body: unknown,
+): { ok: true; data: ParsedVerifyBody } | { ok: false; error: string } {
+  if (typeof body !== "object" || body === null) {
+    return { ok: false, error: "Send a JSON body with a code." };
+  }
+
+  const raw = body as Record<string, unknown>;
+
+  if (typeof raw.code !== "string") {
+    return { ok: false, error: "The code is required." };
+  }
+
+  const code = normalizeCode(raw.code);
+  if (!code) {
+    return { ok: false, error: "The code is required." };
+  }
+  if (code.length > MAX_CODE_LENGTH) {
+    return { ok: false, error: "That code is too long." };
+  }
+  if (!/^[A-Z0-9]+$/.test(code)) {
+    return { ok: false, error: "A code only uses letters and digits." };
+  }
+
+  let region: string | null = null;
+  if (raw.region !== undefined && raw.region !== null && raw.region !== "") {
+    if (typeof raw.region !== "string" || !isRegion(raw.region)) {
+      return { ok: false, error: "Unknown region." };
+    }
+    region = raw.region;
+  }
+
+  const lat = readCoordinate(raw.lat, 90);
+  if (!lat.ok) {
+    return { ok: false, error: "The latitude is not valid." };
+  }
+  const lng = readCoordinate(raw.lng, 180);
+  if (!lng.ok) {
+    return { ok: false, error: "The longitude is not valid." };
+  }
+
+  const deviceId =
+    typeof raw.deviceId === "string" && raw.deviceId.trim()
+      ? raw.deviceId.trim().slice(0, 128)
+      : null;
+
+  return {
+    ok: true,
+    data: {
+      code,
+      region,
+      lat: lat.value,
+      lng: lng.value,
+      deviceId,
+    },
+  };
+}
+
+function readCoordinate(
+  value: unknown,
+  limit: number,
+): { ok: true; value: number | null } | { ok: false } {
+  if (value === undefined || value === null || value === "") {
+    return { ok: true, value: null };
+  }
+  const parsed = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(parsed) || Math.abs(parsed) > limit) {
+    return { ok: false };
+  }
+  return { ok: true, value: parsed };
+}
+
+/**
+ * Records one verification attempt, asks the clone detection for the result
+ * and stores the scan, the new code status and the new flags in one
+ * transaction.
+ */
+export async function processVerification(
+  input: VerifyInput,
+): Promise<VerifyOutcome> {
+  const enteredCode = normalizeCode(input.code);
+  const scannedAt = new Date();
+
+  const code = await prisma.code.findUnique({
+    where: { value: enteredCode },
+    include: { batch: { include: { brand: true } } },
+  });
+
+  const [previousScans, notFoundScans] = await Promise.all([
+    code
+      ? prisma.scanEvent.findMany({
+          where: { codeId: code.id },
+          orderBy: { scannedAt: "asc" },
+          select: { deviceId: true, region: true, scannedAt: true },
+        })
+      : Promise.resolve([]),
+    prisma.scanEvent.findMany({
+      where: {
+        result: ScanResult.NOT_FOUND,
+        scannedAt: {
+          gte: new Date(
+            scannedAt.getTime() - detectionThresholds.notFoundSpikeWindowMs,
+          ),
+        },
+      },
+      select: { enteredCode: true, region: true, scannedAt: true },
+    }),
+  ]);
+
+  const outcome = evaluateScan({
+    code: code
+      ? { id: code.id, value: code.value, status: code.status }
+      : null,
+    batch: code
+      ? { id: code.batch.id, expectedRegion: code.batch.expectedRegion }
+      : null,
+    scan: {
+      deviceId: input.deviceId,
+      region: input.region ?? null,
+      scannedAt,
+    },
+    previousScans,
+    notFoundScans,
+    enteredCode,
+  });
+
+  await prisma.$transaction(async (tx) => {
+    await tx.scanEvent.create({
+      data: {
+        codeId: code?.id ?? null,
+        enteredCode,
+        deviceId: input.deviceId,
+        region: input.region ?? null,
+        lat: input.lat ?? null,
+        lng: input.lng ?? null,
+        result: outcome.result,
+        message: outcome.message,
+        scannedAt,
+      },
+    });
+
+    if (code) {
+      if (outcome.burnCode) {
+        await tx.code.update({
+          where: { id: code.id },
+          data: { status: "BURNED" },
+        });
+      } else if (code.status === "UNUSED") {
+        await tx.code.update({
+          where: { id: code.id },
+          data: { status: "CLAIMED", firstScannedAt: scannedAt },
+        });
+      }
+    }
+
+    for (const flag of outcome.flags) {
+      const duplicate = await tx.flag.findFirst({
+        where: {
+          type: flag.type,
+          codeId: code?.id ?? null,
+          createdAt: {
+            gte: new Date(scannedAt.getTime() - FLAG_DUPLICATE_WINDOW_MS),
+          },
+        },
+        select: { id: true },
+      });
+
+      if (duplicate) {
+        continue;
+      }
+
+      await tx.flag.create({
+        data: {
+          type: flag.type,
+          severity: flag.severity,
+          details: flag.details,
+          batchId: code?.batchId ?? null,
+          codeId: code?.id ?? null,
+        },
+      });
+    }
+  });
+
+  const info: VerifyCodeInfo | null = code
+    ? {
+        value: code.value,
+        status: outcome.burnCode ? "BURNED" : code.status === "UNUSED" ? "CLAIMED" : code.status,
+        productName: code.batch.productName,
+        brandName: code.batch.brand.name,
+        expectedRegion: code.batch.expectedRegion,
+      }
+    : null;
+
+  return {
+    result: outcome.result,
+    message: outcome.message,
+    code: info,
+    flags: outcome.flags.map((flag) => ({
+      type: flag.type,
+      severity: flag.severity,
+      details: flag.details,
+    })),
+  };
+}

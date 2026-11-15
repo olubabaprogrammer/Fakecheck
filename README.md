@@ -1,36 +1,382 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# FakeCheck
+A platform where brands generate unique codes for product batches and
+buyers verify them. It detects cloned codes from scan patterns.
 
-## Getting Started
+## Stack
+Next.js (App Router), TypeScript, Tailwind, Prisma, PostgreSQL
 
-First, run the development server:
+## Rules for any session working on this
+- Read this README fully before doing anything.
+- Build only the piece I ask for. Do not start the next piece.
+- Do not rename or change existing files, tables, or fields unless
+  the piece requires it.
+- When a piece is done, tell me one thing to test, and after I confirm
+  it works, add a log entry under "Pieces done".
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Log entry format
+### Piece N: name (done)
+- Files created or changed
+- What it does
+- Decisions made
+- What the next piece should know
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Data model
+Schema file: `prisma/schema.prisma`. Prisma 7 with PostgreSQL on Neon.
+Prisma reads `DATABASE_URL` only (`DATABASE_URL_POOLED` is unused for now).
+Generated client lives in `src/generated/prisma` (gitignored, regenerated
+by `npm install` via the `postinstall` script). The app talks to the
+database through the singleton in `src/lib/prisma.ts`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- Brand: `id` (cuid), `name`, `createdAt`. Has many `Batch` and `User` rows.
+- User: `id` (cuid), `email` (unique), `passwordHash`, `role` (enum `BRAND`
+  | `REGULATOR`), `brandId` (nullable FK to Brand), `createdAt`. A `BRAND`
+  user points at exactly one brand; a `REGULATOR` user has no brand.
+- Batch: `id`, `brandId` (FK to Brand), `productName`, `quantity`,
+  `producedAt`, `expectedRegion`, `createdAt`. Has many `Code` and `Flag`
+  rows. Indexed on `brandId`.
+- Code: `id`, `batchId` (FK to Batch), `value` (unique, indexed),
+  `status` (enum `UNUSED` | `CLAIMED` | `BURNED`, default `UNUSED`),
+  `firstScannedAt` (nullable), `createdAt`. Has many `ScanEvent` and `Flag`
+  rows. Indexed on `value` and `batchId`.
+- ScanEvent: `id`, `codeId` (nullable FK to Code), `enteredCode` (the text
+  that was typed, normalised), `deviceId` (the `fc_device` cookie),
+  `message` (nullable), `scannedAt`, `region` (nullable), `lat` (nullable),
+  `lng` (nullable), `result` (enum `GENUINE` | `SUSPICIOUS` |
+  `NOT_FOUND`). Indexed on `codeId`, `deviceId` and `enteredCode`. A row
+  with no `codeId` is an unknown code.
+- Flag: `id`, `batchId` (nullable), `codeId` (nullable), `type` (enum
+  `MULTI_DEVICE` | `MULTI_REGION` | `REGION_MISMATCH` | `BURNED` |
+  `NOT_FOUND_SPIKE`), `severity` (enum `LOW` | `MEDIUM` | `HIGH`),
+  `details`, `createdAt`, `resolved` (default false). Indexed on
+  `batchId`, `codeId`, `type`, `resolved` and `createdAt`. `batchId` is
+  nullable because an unknown-code spike has no batch.
+- Report: `id`, `productName`, `shopName`, `region`, `description`,
+  `codeEntered` (nullable), `createdAt`, `status` (enum `NEW` |
+  `REVIEWED`, default `NEW`). Indexed on `createdAt` and `status`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+All foreign keys cascade on delete. Migrations, in order:
+`20261115150502_init`, `20261115160000_piece3_scan_events`,
+`20261115170000_piece4_flags`, `20261115180000_piece6_users_reports`.
 
-## Learn More
+Seed (`prisma/seed.ts`, run with `npx prisma db seed`) is idempotent. It
+creates the brand "Demo Drinks", the batch "Demo Water 50cl" (expected
+region Lagos), 20 codes of 10 random uppercase letters and digits, and the
+two demo logins below.
 
-To learn more about Next.js, take a look at the following resources:
+## Demo logins
+| Email | Password | Role | Where it lands |
+| --- | --- | --- | --- |
+| `brand@demo.test` | `Demo12345!` | BRAND (Demo Drinks) | `/brand` |
+| `regulator@demo.test` | `Demo12345!` | REGULATOR | `/regulator` |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Both are created by the seed. Change or remove them before any real use.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Routes
+Public:
+- `/` home page with the live counts and the links.
+- `/verify` verify a code (prefill with `?code=`, optional `?region=`).
+- `/report` report a fake product (prefill with `?code=` and `?region=`).
+- `/login` sign in. The header also has the logout button.
 
-## Deploy on Vercel
+Brand only (BRAND user, redirected to `/login` otherwise):
+- `/brand` list the brand's batches and create a new batch.
+- `/brand/batches/[id]` batch details, code counts, first 50 codes,
+  download buttons.
+- `/brand/batches/[id]/sheet` printable QR sheet, 200 codes per page with
+  `?page=`.
+- `/brand/dashboard` totals, scans per day, open flags ("Mark resolved"),
+  scans per batch.
+- `/api/batches/[id]/codes.csv` CSV download (`code,status,verifyUrl`).
+- `/demo` scan simulator. Only in non-production; a production build
+  answers 404.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Regulator only (REGULATOR user, redirected to `/login` otherwise):
+- `/regulator` hotspots by state, latest flags, latest reports
+  ("Mark reviewed"), filters `?from=&to=&severity=`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+API:
+- `POST /api/verify` `{ code, region?, lat?, lng? }` -> `{ result,
+  message, code, flags }`. Sets the `fc_device` cookie on the first scan.
+  In non-production it also accepts a `deviceId` override (used by
+  `/demo`).
+
+## How clone detection works (plain words)
+Every scan is saved with the browser's device cookie and the region it came
+from. `src/lib/detection.ts` looks at the new scan together with the earlier
+scans of the same code and then decides:
+
+1. First scan of a good code: **genuine**. The code becomes `CLAIMED`.
+2. The same device scans the same code again: **genuine** ("you already
+   verified this").
+3. A second, different device scans a code that is already claimed:
+   **suspicious**, and a `MULTI_DEVICE` flag (medium).
+4. A third different device scans the same code: the code is **burned**
+   (status `BURNED`), and two flags are written, `MULTI_DEVICE` (high) and
+   `BURNED` (high).
+5. The same code is scanned from two different regions within one hour:
+   **suspicious**, `MULTI_REGION` flag (high).
+6. The first scan of a code comes from a different region than the batch
+   says it should be sold in: the result stays **genuine**, but a
+   `REGION_MISMATCH` flag (low) and a note are added.
+7. Five or more unknown codes are tried for the same typed code, or in the
+   same region, within one hour: `NOT_FOUND_SPIKE` flag (medium) on the
+   unknown-code scans.
+
+A flag of the same type is not written twice for the same code within 24
+hours. All the numbers live in `detectionThresholds` at the top of
+`src/lib/detection.ts`.
+
+## Known limits
+- The first fake scan can pass. If a clone is scanned before the real
+  buyer, the clone looks genuine and the real buyer looks suspicious. The
+  second scan is what exposes it.
+- The rate limit (10 verifications per minute per device) lives in memory
+  in one server process. It resets on restart and is not shared between
+  instances; a real deployment needs Redis or the database.
+- Device identity is a cookie, so clearing cookies or changing phones looks
+  like a new buyer. That is exactly what multi-device detection reacts to.
+- Reports have no photo upload yet, and no email or notification.
+- The regulator view is not paginated beyond the latest 50 flags and 20
+  reports.
+- Session cookies need HTTPS in production (`secure` is set when
+  `NODE_ENV` is `production`).
+
+## Pieces done
+
+### Piece 1: Setup and database (built, not yet tested by the user)
+- Files created or changed
+  - `prisma/schema.prisma`, `prisma/migrations/20261115150502_init`,
+    `prisma/seed.ts`, `prisma7.config.ts`, `src/lib/prisma.ts`,
+    `src/app/layout.tsx`, `src/app/page.tsx`, `src/app/globals.css`,
+    `next.config.ts`, `package.json`, `.env.example`.
+- What it does
+  - Next.js App Router + TypeScript + Tailwind v4 + Prisma 7 on PostgreSQL
+    (Neon). `Brand`, `Batch`, `Code` and `ScanEvent` models with the
+    `CodeStatus` (`UNUSED`/`CLAIMED`/`BURNED`) and `ScanResult`
+    (`GENUINE`/`SUSPICIOUS`/`NOT_FOUND`) enums. The generated client lives
+    in `src/generated/prisma` (gitignored, regenerated by `npm install`).
+  - The app talks to the database only through the singleton in
+    `src/lib/prisma.ts` (Prisma 7 with the `@prisma/adapter-pg` driver
+    adapter). The home page shows live counts, read inside a `Suspense`
+    boundary with `connection()` because `cacheComponents` is on.
+- Decisions made
+  - `DATABASE_URL` only; `DATABASE_URL_POOLED` is not used yet.
+  - Prisma CLI config lives in `prisma7.config.ts`, seed command is
+    `tsx prisma/seed.ts`.
+  - Seed creates the brand "Demo Drinks", the batch "Demo Water 50cl"
+    (expected region Lagos) and 20 codes.
+- What the next piece should know
+  - Every page that reads the database must call `connection()` inside a
+    `Suspense` boundary, otherwise the production build fails with a
+    "blocking route" error.
+  - Use `npx prisma migrate dev --name <name>` for schema changes and
+    `npx prisma generate` afterwards.
+
+### Piece 2: Brand side (built, not yet tested by the user)
+- Files created or changed
+  - Created: `src/lib/currentBrand.ts`, `src/lib/codes.ts`,
+    `src/lib/regions.ts`, `src/lib/appUrl.ts`, `src/lib/batch.ts`,
+    `src/lib/format.ts`, `src/app/brand/page.tsx`,
+    `src/app/brand/actions.ts`, `src/app/brand/batch-form.tsx`,
+    `src/app/brand/batches/[id]/page.tsx`,
+    `src/app/brand/batches/[id]/sheet/page.tsx`,
+    `src/app/brand/batches/[id]/sheet/print-button.tsx`,
+    `src/app/api/batches/[id]/codes.csv/route.ts`.
+  - Changed: `src/app/page.tsx` (link to `/brand`), `.env.example`
+    (`NEXT_PUBLIC_APP_URL`), `package.json` (`qrcode`, `@types/qrcode`).
+- What it does
+  - `/brand` lists the brand's batches (product, quantity, region,
+    produced date, created date) and has a form to create a batch
+    (product name, quantity 1-5000, produced date, expected region).
+    Creating a batch generates its codes in one `prisma.$transaction`
+    and redirects to the batch page.
+  - `/brand/batches/[id]` shows the batch details, counts of codes by
+    status, the first 50 codes, a "Download CSV" button and an
+    "Open QR sheet" button. Batches that are not this brand's show the
+    404 page.
+  - `GET /api/batches/[id]/codes.csv` downloads `code,status,verifyUrl`
+    for this brand's batches only (real 404 status for other batches).
+  - `/brand/batches/[id]/sheet` is a printable sheet of QR codes (the
+    `qrcode` package), 200 per page with `?page=` pagination, each QR
+    encoding `{APP_URL}/verify?code={value}` with the code printed
+    under it, plus print CSS (`@page A4`, no page break inside a code).
+- Decisions made
+  - No login yet: the first brand in the database is treated as the
+    signed-in brand through `getCurrentBrand()` in `src/lib/currentBrand.ts`
+    so Piece 6 can swap the body of that one function.
+  - Codes are generated with `node:crypto` (`randomInt`), inserted with
+    `createMany` and `skipDuplicates`, and the insert is retried until the
+    batch holds exactly the requested quantity.
+  - Validation rules live in `src/lib/batch.ts` and run on both the client
+    and the server.
+  - With Cache Components, streamed page responses always start with a 200
+    status, so the 404 for a foreign batch is the 404 screen (with a
+    `noindex` tag), not a 404 status. The CSV route returns a real 404.
+- What the next piece should know
+  - `APP_URL` comes from `NEXT_PUBLIC_APP_URL` (default
+    `http://localhost:3000`) through `getAppUrl()` / `buildVerifyUrl()`
+    in `src/lib/appUrl.ts`.
+  - `/verify` does not exist yet, so the printed links 404 until Piece 3.
+
+### Piece 3: Verify page and scan API (built, not yet tested by the user)
+- Files created or changed
+  - Migration `prisma/migrations/20261115160000_piece3_scan_events`:
+    `ScanEvent.codeId` is now optional, `ScanEvent.enteredCode` (string),
+    `ScanEvent.deviceId` (string, indexed) and `ScanEvent.message`
+    (optional string) were added, plus an index on `enteredCode`.
+  - Created: `src/lib/device.ts`, `src/lib/rateLimit.ts`,
+    `src/lib/verify.ts`, `src/app/api/verify/route.ts`,
+    `src/app/verify/page.tsx`, `src/app/verify/verify-form.tsx`.
+  - Changed: `prisma/schema.prisma`, `src/app/page.tsx` (link to
+    `/verify`).
+- What it does
+  - `POST /api/verify` takes `{ code, region?, lat?, lng? }`, normalises the
+    code (trim + upper case) and answers with
+    `{ result, message, code }` where `result` is `GENUINE`,
+    `SUSPICIOUS` or `NOT_FOUND`.
+  - The browser gets a long lived httpOnly cookie `fc_device` on its first
+    verification; that value is the `deviceId` of the scan.
+  - `/verify` has one form: code (prefilled from `?code=`), optional region
+    dropdown, a "use my location" button that fills lat/lng, and a result
+    area with a plain language message. A prefilled code is never
+    auto-submitted.
+  - Rate limit: 10 requests per minute per device.
+- Decisions made
+  - The rate limit store is a plain in-memory `Map`, so it only holds for one
+    process (see "Known limits").
+  - Device identity is a cookie, so clearing cookies or switching devices
+    looks like a different buyer. That is exactly what clone detection
+    looks at.
+  - `enteredCode` keeps the text that was typed even when no code matched,
+    so unknown-code spikes can be counted later.
+- What the next piece should know
+  - `processVerification()` in `src/lib/verify.ts` is the single place that
+    decides a result; Piece 4 replaces that decision with
+    `evaluateScan()`.
+  - `POST /api/verify` accepts a `deviceId` override only when
+    `NODE_ENV` is not `production`, which is what the `/demo` page uses.
+
+### Piece 4: Clone detection (built, not yet tested by the user)
+- Files created or changed
+  - Migration `prisma/migrations/20261115170000_piece4_flags`: new model
+    `Flag` with `type` enum `MULTI_DEVICE` / `MULTI_REGION` /
+    `REGION_MISMATCH` / `BURNED` / `NOT_FOUND_SPIKE`, `severity` enum
+    `LOW` / `MEDIUM` / `HIGH`, `details`, `createdAt` and `resolved`
+    (default false). `Flag.batchId` is nullable because a spike of unknown
+    codes has no batch.
+  - Created: `src/lib/detection.ts`, `src/app/demo/page.tsx`,
+    `src/app/demo/demo-form.tsx`.
+  - Changed: `src/lib/verify.ts` (the decision now comes from
+    `evaluateScan()`), `prisma/schema.prisma`.
+- What it does
+  - `evaluateScan(context)` in `src/lib/detection.ts` is a pure function:
+    it takes the code, its batch, the new scan and the previous scans and
+    returns `{ result, flags, message, burnCode }`. Every threshold lives in
+    `detectionThresholds` at the top of the file.
+  - `/api/verify` now uses `evaluateScan()` and writes the scan, the code
+    status and the new flags in one transaction. A flag is not repeated for
+    the same code and type within 24 hours.
+  - `/demo` (only when `NODE_ENV` is not `production`; in a production
+    build the page is a 404) simulates scans with a chosen code, region and
+    device label and shows the raw JSON answer.
+- Decisions made
+  - The thresholds are: 2 devices on one claimed code is suspicious, 3
+    devices burn the code, two regions within an hour is suspicious, a
+    first scan outside the batch's expected region only adds a low
+    severity note, and 5 unknown codes (same code or same region) within
+    an hour is a spike.
+  - A region mismatch never turns a genuine product into a suspicious one:
+    it only adds a flag and a message.
+  - The device count and the region check look at every scan of the code,
+    not only at the scan being judged.
+- What the next piece should know
+  - `Flag` rows are the input of both dashboards. `resolved = false` means
+    "open".
+  - `detectionThresholds` in `src/lib/detection.ts` is the one place to
+    change the numbers.
+
+### Piece 5: Dashboards (built, not yet tested by the user)
+- Files created or changed
+  - Created: `src/app/brand/dashboard/page.tsx`,
+    `src/app/brand/dashboard/actions.ts`, `src/app/regulator/page.tsx`.
+  - Changed: `src/app/page.tsx` (links to both dashboards),
+    `src/app/brand/page.tsx` (link to the statistics page).
+- What it does
+  - `/brand/dashboard` shows totals (batches, codes, scans, open flags),
+    scans per day for the last 14 days, the open flags of this brand with a
+    "Mark resolved" button (server action), and per batch counts of
+    genuine, suspicious and not found scans.
+  - `/regulator` shows a hotspot table by state (flags, suspicious scans,
+    not found scans, reports) sorted by flag count, the latest 50 flags of
+    all brands, the latest 20 reports (an empty state until Piece 6), and
+    filters for a date range and a severity via search params.
+- Decisions made
+  - Only tables and numbers, no charts, so the layout can be restyled later
+    without touching the data code.
+  - A flag has no region of its own, so the hotspot table gives a flag the
+    region of the most recent scan of its code.
+  - The regulator page reads every brand; it is the regulator's view.
+- What the next piece should know
+  - `markFlagResolved` in `src/app/brand/dashboard/actions.ts` flips
+    `Flag.resolved` after checking the flag belongs to the current brand.
+  - The reports section of `/regulator` is ready to read `Report` rows and
+    only needs a query and a "Mark reviewed" action in Piece 6.
+
+### Piece 6: Roles, login and report-a-fake (built, not yet tested by the user)
+- Files created or changed
+  - Migration `prisma/migrations/20261115180000_piece6_users_reports`: new
+    model `User` (email unique, passwordHash, role `BRAND` / `REGULATOR`,
+    optional `brandId`) and new model `Report` (productName, shopName,
+    region, description, optional `codeEntered`, status `NEW` /
+    `REVIEWED`). `Brand` gained a `users` relation.
+  - Created: `src/lib/session.ts`, `src/lib/auth.ts`, `src/lib/report.ts`,
+    `src/proxy.ts`, `src/app/login/page.tsx`,
+    `src/app/login/login-form.tsx`, `src/app/login/actions.ts`,
+    `src/app/report/page.tsx`, `src/app/report/report-form.tsx`,
+    `src/app/report/actions.ts`, `src/app/regulator/actions.ts`,
+    `src/components/SessionHeader.tsx`.
+  - Changed: `src/lib/currentBrand.ts` (now reads the session user),
+    `src/app/layout.tsx` (header), `src/app/brand/*`,
+    `src/app/brand/dashboard/actions.ts`, `src/app/demo/page.tsx`,
+    `src/app/regulator/page.tsx`, `src/app/verify/verify-form.tsx`
+    (report link), `src/lib/batch.ts`, `src/lib/report.ts`,
+    `prisma/seed.ts`, `.env.example`, `package.json` (`bcryptjs`, `jose`).
+- What it does
+  - Login with email and password (`bcryptjs`), a signed httpOnly session
+    cookie (`jose`), a `/login` page, a logout action and a header with the
+    logged in email and role.
+  - `/brand/**`, `/api/batches/**` and `/demo` need a brand user;
+    `/regulator` needs a regulator user. Everyone else is sent to `/login`
+    by the proxy, and every page, action and route handler checks the
+    session again through `src/lib/auth.ts`.
+  - `/report` is public: a form (product, shop, state, description and an
+    optional code) that saves a `Report` and shows a thank you message. The
+    verify result links to it, with the code and the region filled in, when
+    the result is `SUSPICIOUS` or `NOT_FOUND`.  - The regulator page lists the latest reports with a "Mark reviewed"
+    button.
+- Decisions made
+  - `src/proxy.ts` is the current name for what used to be `middleware.ts`
+    in Next.js. It only reads the signed cookie (fast, optimistic) and
+    redirects; the real checks live in `src/lib/auth.ts`.
+  - `SESSION_SECRET` is required in production. In development a fixed
+    development secret is used so the app runs without extra setup.
+  - `getCurrentBrand()` now returns the brand of the logged in user, so the
+    old "first brand in the database" rule is gone.
+  - The seed is idempotent: it creates the brand, the batch, the codes and
+    the two demo users only when they are missing.
+- What the next piece should know
+  - `requireBrandUser()` and `requireRegulatorUser()` in `src/lib/auth.ts`
+    are the guards to use in new pages, actions and route handlers.
+  - Set `SESSION_SECRET` in the environment for production (see
+    `.env.example`).
+  - The report action redirects to `/report?sent=1` instead of returning
+    state. Returning state re-rendered the page inside the action, which in
+    `next dev` trips a Next.js 16.4 cookie invariant ("Received an
+    underlying cookies object that does not match either `cookies` or
+    `mutableCookies`"). Other actions use `redirect()` for the same reason.
+
+## Roadmap
+1 Setup and database. 2 Brand side (create batch, generate codes,
+download). 3 Verify page and scan API. 4 Clone detection. 5 Dashboards
+(brand and regulator). 6 Roles, login, and report-a-fake.
+Then design polish, tests, and deployment.
