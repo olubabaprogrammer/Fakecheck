@@ -13,25 +13,32 @@ const buckets = new Map<string, Bucket>();
  * when the server restarts and it is not shared between instances. A real
  * deployment needs a shared store (Redis or the database) so the limit
  * applies to the whole fleet.
+ *
+ * `options` lets a caller use a different limit for its own key. Every key
+ * has its own bucket, so the window of one key never affects another.
  */
 export function checkRateLimit(
   key: string,
   now: number = Date.now(),
+  options: { maxRequests?: number; windowMs?: number } = {},
 ): { allowed: boolean; retryAfterSeconds: number } {
+  const maxRequests = options.maxRequests ?? RATE_LIMIT_MAX_REQUESTS;
+  const windowMs = options.windowMs ?? RATE_LIMIT_WINDOW_MS;
+
   const bucket = buckets.get(key) ?? { timestamps: [] };
 
   bucket.timestamps = bucket.timestamps.filter(
-    (timestamp) => now - timestamp < RATE_LIMIT_WINDOW_MS,
+    (timestamp) => now - timestamp < windowMs,
   );
 
-  if (bucket.timestamps.length >= RATE_LIMIT_MAX_REQUESTS) {
+  if (bucket.timestamps.length >= maxRequests) {
     const oldest = bucket.timestamps[0] ?? now;
     buckets.set(key, bucket);
     return {
       allowed: false,
       retryAfterSeconds: Math.max(
         1,
-        Math.ceil((oldest + RATE_LIMIT_WINDOW_MS - now) / 1000),
+        Math.ceil((oldest + windowMs - now) / 1000),
       ),
     };
   }

@@ -67,9 +67,15 @@ async function BatchList() {
 
   if (batches.length === 0) {
     return (
-      <p className="text-sm text-zinc-600">
-        No batches yet. Create your first one to generate codes.
-      </p>
+      <div className="space-y-2">
+        <p className="text-sm font-medium">
+          {brand.name} has no batches yet.
+        </p>
+        <p className="text-sm text-zinc-600">
+          Use the form next to this box to create your first batch. The codes
+          are generated straight away and you can print them as a QR sheet.
+        </p>
+      </div>
     );
   }
 

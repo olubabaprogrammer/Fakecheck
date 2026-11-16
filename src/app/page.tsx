@@ -2,6 +2,8 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { SessionLinks } from "@/components/SessionLinks";
+import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export default function Home() {
@@ -44,6 +46,10 @@ export default function Home() {
           Regulator view
         </Link>
       </div>
+
+      <Suspense fallback={null}>
+        <SessionLinks />
+      </Suspense>
     </main>
   );
 }
@@ -51,18 +57,43 @@ export default function Home() {
 async function Counts() {
   await connection();
 
+  const user = await getCurrentUser();
+
+  // A brand only ever sees its own numbers. Everyone else sees the size of
+  // the platform.
+  if (user && user.role === "BRAND" && user.brandId) {
+    const brandId = user.brandId;
+    const [batches, codes, scans] = await Promise.all([
+      prisma.batch.count({ where: { brandId } }),
+      prisma.code.count({ where: { batch: { brandId } } }),
+      prisma.scanEvent.count({ where: { code: { batch: { brandId } } } }),
+    ]);
+
+    return <Stats stats={[
+      { label: "Your batches", value: batches },
+      { label: "Your codes", value: codes },
+      { label: "Your scans", value: scans },
+    ]} />;
+  }
+
   const [brands, batches, codes] = await Promise.all([
     prisma.brand.count(),
     prisma.batch.count(),
     prisma.code.count(),
   ]);
 
-  const stats = [
+  return <Stats stats={[
     { label: "Brands", value: brands },
     { label: "Batches", value: batches },
     { label: "Codes", value: codes },
-  ];
+  ]} />;
+}
 
+function Stats({
+  stats,
+}: {
+  stats: { label: string; value: number }[];
+}) {
   return (
     <div className="grid w-full max-w-2xl grid-cols-1 gap-4 sm:grid-cols-3">
       {stats.map((stat) => (

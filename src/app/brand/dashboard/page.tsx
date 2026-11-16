@@ -53,7 +53,9 @@ async function BrandDashboard() {
     redirect("/login");
   }
 
+  // Every number on this page belongs to the brand of the signed in user.
   const brandFilter = { code: { batch: { brandId: brand.id } } };
+  const flagFilter = { batch: { brandId: brand.id } };
   const startOfWindow = new Date();
   startOfWindow.setUTCHours(0, 0, 0, 0);
   startOfWindow.setUTCDate(startOfWindow.getUTCDate() - (DAYS - 1));
@@ -63,9 +65,9 @@ async function BrandDashboard() {
       prisma.batch.count({ where: { brandId: brand.id } }),
       prisma.code.count({ where: { batch: { brandId: brand.id } } }),
       prisma.scanEvent.count({ where: brandFilter }),
-      prisma.flag.count({ where: { ...brandFilter, resolved: false } }),
+      prisma.flag.count({ where: { ...flagFilter, resolved: false } }),
       prisma.flag.findMany({
-        where: { ...brandFilter, resolved: false },
+        where: { ...flagFilter, resolved: false },
         orderBy: { createdAt: "desc" },
         take: 50,
         select: {
@@ -86,6 +88,25 @@ async function BrandDashboard() {
 
   const scansPerDay = countPerDay(windowScans, startOfWindow, DAYS);
   const perBatch = await batchScanCounts(brand.id);
+
+  if (batches === 0) {
+    return (
+      <Card title="Nothing to show yet">
+        <div className="space-y-2">
+          <p className="text-sm font-medium">{brand.name} has no batches yet.</p>
+          <p className="text-sm text-zinc-600">
+            Create your first batch and the numbers, the scans per day and
+            the flags will show up here.
+          </p>
+          <p className="text-sm">
+            <Link href="/brand" className="font-medium hover:underline">
+              Go to the batches
+            </Link>
+          </p>
+        </div>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-6">

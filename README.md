@@ -73,10 +73,13 @@ Both are created by the seed. Change or remove them before any real use.
 
 ## Routes
 Public:
-- `/` home page with the live counts and the links.
+- `/` home page with the live counts and the links. A signed in brand sees
+  its own counts, everybody else sees the size of the platform.
 - `/verify` verify a code (prefill with `?code=`, optional `?region=`).
 - `/report` report a fake product (prefill with `?code=` and `?region=`).
 - `/login` sign in. The header also has the logout button.
+- `/signup` create a brand account. A signed in visitor is sent to the page
+  they belong to.
 
 Brand only (BRAND user, redirected to `/login` otherwise):
 - `/brand` list the brand's batches and create a new batch.
@@ -130,9 +133,10 @@ hours. All the numbers live in `detectionThresholds` at the top of
 - The first fake scan can pass. If a clone is scanned before the real
   buyer, the clone looks genuine and the real buyer looks suspicious. The
   second scan is what exposes it.
-- The rate limit (10 verifications per minute per device) lives in memory
-  in one server process. It resets on restart and is not shared between
-  instances; a real deployment needs Redis or the database.
+- The rate limit (10 verifications per minute per device, 5 signup attempts
+  per 10 minutes per device) lives in memory in one server process. It
+  resets on restart and is not shared between instances; a real deployment
+  needs Redis or the database.
 - Device identity is a cookie, so clearing cookies or changing phones looks
   like a new buyer. That is exactly what multi-device detection reacts to.
 - Reports have no photo upload yet, and no email or notification.
@@ -375,8 +379,53 @@ hours. All the numbers live in `detectionThresholds` at the top of
     underlying cookies object that does not match either `cookies` or
     `mutableCookies`"). Other actions use `redirect()` for the same reason.
 
+### Piece 7: Brand signup (built, not yet tested by the user)
+- Files created or changed
+  - Created: `src/lib/signup.ts`, `src/app/signup/page.tsx`,
+    `src/app/signup/signup-form.tsx`, `src/app/signup/actions.ts`,
+    `src/components/SessionLinks.tsx`.
+  - Changed: `src/lib/rateLimit.ts` (optional limit per key),
+    `src/lib/device.ts` (`getClientKey()`), `src/proxy.ts`,
+    `src/app/login/page.tsx` ("Create a brand account" link),
+    `src/components/SessionHeader.tsx` ("Sign up" link),
+    `src/app/page.tsx` ("Sign up" and "Log in" links for signed out
+    visitors, brand scoped counters), `src/app/brand/page.tsx` and
+    `src/app/brand/dashboard/page.tsx` (empty states).
+- What it does
+  - `/signup` creates a brand account with a brand name, email, password and
+    a repeated password. The rules live in `src/lib/signup.ts` and run on
+    the client and on the server; every field gets its own message.
+  - The server action normalises the email (trim, lower case), refuses an
+    address that is already in use, hashes the password with bcryptjs (10
+    rounds, the same work factor as the seed) and creates the brand and the
+    user with the role `BRAND` in one transaction. The role is set on the
+    server, never read from the form. Then the session cookie is created
+    like at login and the visitor lands on `/brand`.
+  - At most 5 signup attempts per 10 minutes per device.
+  - A signed in visitor who opens `/login` or `/signup` is sent to the page
+    they belong to: `/brand` for a brand, `/regulator` for a regulator.
+  - A brand with no batches gets a clear empty state on `/brand` and
+    `/brand/dashboard` instead of an empty table.
+- Decisions made
+  - The email is stored in lower case, so one address cannot be used twice.
+  - The answer to a taken email is the same for every kind of account, so it
+    does not say which accounts exist.
+  - `checkRateLimit()` takes optional limits now, so signup and verification
+    use their own window without sharing a bucket.
+  - The rate limit counts the browser through the `fc_device` cookie, or
+    through the address of the request when that cookie does not exist yet.
+  - The proxy sends a signed in visitor away from `/login` and `/signup`.
+    Both pages stay public for everybody else, so a new brand can always
+    sign up.
+- What the next piece should know
+  - Every brand query filters by the brand of the signed in user, and the
+    home page counters are brand scoped for a brand user too. A new brand
+    sees only its own (empty) numbers.
+  - `validateSignupInput()` in `src/lib/signup.ts` is the one place for the
+    signup rules.
+
 ## Roadmap
 1 Setup and database. 2 Brand side (create batch, generate codes,
 download). 3 Verify page and scan API. 4 Clone detection. 5 Dashboards
-(brand and regulator). 6 Roles, login, and report-a-fake.
+(brand and regulator). 6 Roles, login, and report-a-fake. 7 Brand signup.
 Then design polish, tests, and deployment.

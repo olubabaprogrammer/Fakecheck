@@ -24,6 +24,14 @@ export default function LoginPage() {
         <Card>
           <LoginForm />
         </Card>
+
+        <p className="mt-4 text-sm text-zinc-600">
+          No account yet?{" "}
+          <Link href="/signup" className="font-medium hover:underline">
+            Create a brand account
+          </Link>
+          .
+        </p>
       </div>
     </PageShell>
   );

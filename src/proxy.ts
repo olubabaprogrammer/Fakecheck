@@ -5,10 +5,20 @@ import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
 const BRAND_PATHS = ["/brand", "/api/batches", "/demo"];
 const REGULATOR_PATHS = ["/regulator"];
 
+/**
+ * Pages that stay public. A visitor who is not signed in may open them; a
+ * visitor who is signed in is sent to the page they belong to.
+ */
+const PUBLIC_PATHS = ["/login", "/signup"];
+
 function matches(pathname: string, prefixes: string[]): boolean {
   return prefixes.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
+}
+
+function homePath(role: "BRAND" | "REGULATOR"): string {
+  return role === "REGULATOR" ? "/regulator" : "/brand";
 }
 
 /**
@@ -22,13 +32,27 @@ export async function proxy(request: NextRequest) {
 
   const needsBrand = matches(pathname, BRAND_PATHS);
   const needsRegulator = matches(pathname, REGULATOR_PATHS);
+  const isPublic = matches(pathname, PUBLIC_PATHS);
 
-  if (!needsBrand && !needsRegulator) {
+  if (!needsBrand && !needsRegulator && !isPublic) {
     return NextResponse.next();
   }
 
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   const session = await verifySessionToken(token);
+
+  // /login and /signup are public: they only send a signed in visitor to
+  // the page they belong to, they never block the page itself.
+  if (isPublic) {
+    if (!session) {
+      return NextResponse.next();
+    }
+
+    const url = request.nextUrl.clone();
+    url.pathname = homePath(session.role);
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
 
   const allowed =
     session !== null &&
@@ -52,5 +76,7 @@ export const config = {
     "/demo",
     "/regulator/:path*",
     "/regulator",
+    "/login",
+    "/signup",
   ],
 };
