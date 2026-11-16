@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { FormField } from "@/components/ui/FormField";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { categoryLabel, needsMedicineNotice } from "@/lib/categories";
 import { NIGERIA_REGIONS } from "@/lib/regions";
 
 type VerifyResponse = {
@@ -17,6 +18,11 @@ type VerifyResponse = {
     productName: string;
     brandName: string;
     expectedRegion: string;
+    category: string;
+    expiryDate: string | null;
+    regulatoryNumber: string | null;
+    manufacturerName: string | null;
+    expired: boolean;
   } | null;
 };
 
@@ -168,38 +174,85 @@ export function VerifyForm({ initialCode }: { initialCode: string }) {
           </div>
           <p className="mt-2 text-sm">{outcome.message}</p>
           {outcome.code ? (
-            <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-              <div>
-                <dt className="text-xs uppercase tracking-wide text-zinc-500">
-                  Product
-                </dt>
-                <dd>{outcome.code.productName}</dd>
-              </div>
-              <div>
-                <dt className="text-xs uppercase tracking-wide text-zinc-500">
-                  Brand
-                </dt>
-                <dd>{outcome.code.brandName}</dd>
-              </div>
-              <div>
-                <dt className="text-xs uppercase tracking-wide text-zinc-500">
-                  Code status
-                </dt>
-                <dd>{outcome.code.status}</dd>
-              </div>
-              <div>
-                <dt className="text-xs uppercase tracking-wide text-zinc-500">
-                  Expected region
-                </dt>
-                <dd>{outcome.code.expectedRegion}</dd>
-              </div>
-            </dl>
+            <>
+              <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-xs uppercase tracking-wide text-zinc-500">
+                    Product
+                  </dt>
+                  <dd>{outcome.code.productName}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs uppercase tracking-wide text-zinc-500">
+                    Brand
+                  </dt>
+                  <dd>{outcome.code.brandName}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs uppercase tracking-wide text-zinc-500">
+                    Code status
+                  </dt>
+                  <dd>{outcome.code.status}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs uppercase tracking-wide text-zinc-500">
+                    Expected region
+                  </dt>
+                  <dd>{outcome.code.expectedRegion}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs uppercase tracking-wide text-zinc-500">
+                    Category
+                  </dt>
+                  <dd>{categoryLabel(outcome.code.category)}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs uppercase tracking-wide text-zinc-500">
+                    Expires
+                  </dt>
+                  <dd>
+                    {outcome.code.expiryDate
+                      ? formatDate(outcome.code.expiryDate)
+                      : "-"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs uppercase tracking-wide text-zinc-500">
+                    Regulatory number
+                  </dt>
+                  <dd>{outcome.code.regulatoryNumber ?? "-"}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs uppercase tracking-wide text-zinc-500">
+                    Manufacturer
+                  </dt>
+                  <dd>{outcome.code.manufacturerName ?? "-"}</dd>
+                </div>
+              </dl>
+
+              {outcome.code.expired ? (
+                <p className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  This product is past its expiry date
+                </p>
+              ) : null}
+
+              {needsMedicineNotice(outcome.code.category) ? (
+              <p className="mt-3 text-sm text-zinc-700">
+                  Always confirm medicines with a pharmacist or the NAFDAC
+                  verification service.
+                </p>
+              ) : null}
+            </>
           ) : null}
 
           {outcome.result !== "GENUINE" ? (
             <p className="mt-4">
               <Link
-                href={reportHref(submitted.code, submitted.region)}
+                href={reportHref(
+                  submitted.code,
+                  submitted.region,
+                  outcome.code?.category ?? null,
+                )}
                 className="rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white transition hover:bg-zinc-700"
               >
                 Report this product
@@ -212,10 +265,24 @@ export function VerifyForm({ initialCode }: { initialCode: string }) {
   );
 }
 
-function reportHref(code: string, region: string): string {
+function reportHref(
+  code: string,
+  region: string,
+  category: string | null,
+): string {
   const params = new URLSearchParams();
   if (code) params.set("code", code);
   if (region) params.set("region", region);
+  if (category) params.set("category", category);
   const query = params.toString();
   return query ? `/report?${query}` : "/report";
+}
+
+function formatDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-NG", {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  }).format(date);
 }

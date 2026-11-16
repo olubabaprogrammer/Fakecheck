@@ -32,8 +32,10 @@ database through the singleton in `src/lib/prisma.ts`.
   | `REGULATOR`), `brandId` (nullable FK to Brand), `createdAt`. A `BRAND`
   user points at exactly one brand; a `REGULATOR` user has no brand.
 - Batch: `id`, `brandId` (FK to Brand), `productName`, `quantity`,
-  `producedAt`, `expectedRegion`, `createdAt`. Has many `Code` and `Flag`
-  rows. Indexed on `brandId`.
+  `producedAt`, `expectedRegion`, `category` (enum `ProductCategory`, default
+  `DRINK`), `expiryDate` (nullable), `regulatoryNumber` (nullable),
+  `manufacturerName` (nullable), `createdAt`. Has many `Code` and `Flag`
+  rows. Indexed on `brandId` and `category`.
 - Code: `id`, `batchId` (FK to Batch), `value` (unique, indexed),
   `status` (enum `UNUSED` | `CLAIMED` | `BURNED`, default `UNUSED`),
   `firstScannedAt` (nullable), `createdAt`. Has many `ScanEvent` and `Flag`
@@ -51,16 +53,22 @@ database through the singleton in `src/lib/prisma.ts`.
   `batchId`, `codeId`, `type`, `resolved` and `createdAt`. `batchId` is
   nullable because an unknown-code spike has no batch.
 - Report: `id`, `productName`, `shopName`, `region`, `description`,
-  `codeEntered` (nullable), `createdAt`, `status` (enum `NEW` |
-  `REVIEWED`, default `NEW`). Indexed on `createdAt` and `status`.
+  `codeEntered` (nullable), `category` (nullable `ProductCategory`),
+  `createdAt`, `status` (enum `NEW` | `REVIEWED`, default `NEW`). Indexed on
+  `createdAt` and `status`.
+- ProductCategory: enum `DRINK` | `FOOD` | `DRUG` | `SUPPLEMENT`. It says
+  what kind of product a batch is, and it decides which fields a batch has
+  to fill in.
 
 All foreign keys cascade on delete. Migrations, in order:
 `20261115150502_init`, `20261115160000_piece3_scan_events`,
-`20261115170000_piece4_flags`, `20261115180000_piece6_users_reports`.
+`20261115170000_piece4_flags`, `20261115180000_piece6_users_reports`,
+`20261115190000_piece8_categories`.
 
 Seed (`prisma/seed.ts`, run with `npx prisma db seed`) is idempotent. It
-creates the brand "Demo Drinks", the batch "Demo Water 50cl" (expected
-region Lagos), 20 codes of 10 random uppercase letters and digits, and the
+creates the brand "Demo Drinks", three demo batches with 20 codes each of
+10 random uppercase letters and digits ("Demo Water 50cl" as a drink,
+"Demo Paracetamol 500mg" as a drug and "Demo Biscuits" as food), and the
 two demo logins below.
 
 ## Demo logins
@@ -70,6 +78,9 @@ two demo logins below.
 | `regulator@demo.test` | `Demo12345!` | REGULATOR | `/regulator` |
 
 Both are created by the seed. Change or remove them before any real use.
+
+The regulatory number of the demo drug batch (`NAFDAC-0000-0000-DEMO`) is
+made up. It is fake demo data, not a real NAFDAC registration.
 
 ## Routes
 Public:
@@ -88,20 +99,24 @@ Brand only (BRAND user, redirected to `/login` otherwise):
 - `/brand/batches/[id]/sheet` printable QR sheet, 200 codes per page with
   `?page=`.
 - `/brand/dashboard` totals, scans per day, open flags ("Mark resolved"),
-  scans per batch.
-- `/api/batches/[id]/codes.csv` CSV download (`code,status,verifyUrl`).
+  scans per batch. A category filter (`?category=`) narrows it down.
+- `/api/batches/[id]/codes.csv` CSV download
+  (`code,status,category,verifyUrl`).
 - `/demo` scan simulator. Only in non-production; a production build
   answers 404.
 
 Regulator only (REGULATOR user, redirected to `/login` otherwise):
-- `/regulator` hotspots by state, latest flags, latest reports
-  ("Mark reviewed"), filters `?from=&to=&severity=`.
+- `/regulator` hotspots by state, a breakdown by category, latest flags,
+  latest reports ("Mark reviewed"), filters `?from=&to=&severity=&category=`.
 
 API:
 - `POST /api/verify` `{ code, region?, lat?, lng? }` -> `{ result,
-  message, code, flags }`. Sets the `fc_device` cookie on the first scan.
-  In non-production it also accepts a `deviceId` override (used by
-  `/demo`).
+  message, code, flags }`. For a code that was found, `code` holds the
+  product: name, brand, category, expiry date, regulatory number,
+  manufacturer and an `expired` flag. It never holds anything about other
+  scans or other devices. The route sets the `fc_device` cookie on the
+  first scan. In non-production it also accepts a `deviceId` override
+  (used by `/demo`).
 
 ## How clone detection works (plain words)
 Every scan is saved with the browser's device cookie and the region it came
@@ -126,8 +141,8 @@ scans of the same code and then decides:
    unknown-code scans.
 
 A flag of the same type is not written twice for the same code within 24
-hours. All the numbers live in `detectionThresholds` at the top of
-`src/lib/detection.ts`.
+hours. All the numbers live in `detectionConfig` at the top of
+`src/lib/detection.ts`, one entry per product category.
 
 ## Known limits
 - The first fake scan can pass. If a clone is scanned before the real
@@ -142,6 +157,11 @@ hours. All the numbers live in `detectionThresholds` at the top of
 - Reports have no photo upload yet, and no email or notification.
 - The regulator view is not paginated beyond the latest 50 flags and 20
   reports.
+- The regulatory number is typed in by the brand. It is never checked
+  against the NAFDAC register, so a made up number looks the same as a
+  real one.
+- A code proves the scan history of one unit, not that the contents of the
+  pack are safe. A GENUINE result is not a health promise.
 - Session cookies need HTTPS in production (`secure` is set when
   `NODE_ENV` is `production`).
 
@@ -276,7 +296,7 @@ hours. All the numbers live in `detectionThresholds` at the top of
   - `evaluateScan(context)` in `src/lib/detection.ts` is a pure function:
     it takes the code, its batch, the new scan and the previous scans and
     returns `{ result, flags, message, burnCode }`. Every threshold lives in
-    `detectionThresholds` at the top of the file.
+    `detectionConfig` at the top of the file (one entry per category).
   - `/api/verify` now uses `evaluateScan()` and writes the scan, the code
     status and the new flags in one transaction. A flag is not repeated for
     the same code and type within 24 hours.
@@ -296,8 +316,9 @@ hours. All the numbers live in `detectionThresholds` at the top of
 - What the next piece should know
   - `Flag` rows are the input of both dashboards. `resolved = false` means
     "open".
-  - `detectionThresholds` in `src/lib/detection.ts` is the one place to
-    change the numbers.
+  - `detectionThresholds` in `src/lib/detection.ts` was the one place to
+    change the numbers; since Piece 8 it is `detectionConfig`, one entry
+    per category.
 
 ### Piece 5: Dashboards (built, not yet tested by the user)
 - Files created or changed
@@ -424,8 +445,74 @@ hours. All the numbers live in `detectionThresholds` at the top of
   - `validateSignupInput()` in `src/lib/signup.ts` is the one place for the
     signup rules.
 
+### Piece 8: Product categories (built, not yet tested by the user)
+- Files created or changed
+  - Migration `prisma/migrations/20261115190000_piece8_categories`: new enum
+    `ProductCategory` (`DRINK` | `FOOD` | `DRUG` | `SUPPLEMENT`); `Batch`
+    gained `category` (default `DRINK`), `expiryDate`, `regulatoryNumber`
+    and `manufacturerName`; `Report` gained an optional `category`. All
+    existing batches keep working as `DRINK`.
+  - Created: `src/lib/categories.ts`.
+  - Changed: `src/lib/batch.ts` (the shared batch rules), `src/lib/report.ts`
+    (the shared report rules), `src/lib/detection.ts` (per category
+    numbers), `src/lib/verify.ts` (the answer of the verify API),
+    `src/app/brand/actions.ts`, `src/app/brand/batch-form.tsx`,
+    `src/app/brand/batches/[id]/page.tsx`,
+    `src/app/brand/batches/[id]/sheet/page.tsx`,
+    `src/app/brand/dashboard/page.tsx` (category filter),
+    `src/app/api/batches/[id]/codes.csv/route.ts` (category column),
+    `src/app/verify/verify-form.tsx`, `src/app/report/report-form.tsx`,
+    `src/app/report/actions.ts`, `src/app/report/page.tsx`,
+    `src/app/regulator/page.tsx` (category filter and breakdown),
+    `prisma/seed.ts` (three demo batches).
+- What it does
+  - A batch has a category, an expiry date, a regulatory number and a
+    manufacturer. `src/lib/categories.ts` holds the names and the rules:
+    a drug or a supplement needs a regulatory number, everything except a
+    drink needs an expiry date. The expiry date has to be after the
+    produced date. The same validation runs on the client and on the
+    server.
+  - The batch page, the QR sheet and the CSV (now
+    `code,status,category,verifyUrl`) show the new fields.
+  - `POST /api/verify` answers with the product of a found code: name,
+    brand, category, expiry date, regulatory number, manufacturer and an
+    `expired` flag. The result itself stays the same: an expired product is
+    still genuine or suspicious, it is never a new result.
+  - `/verify` shows the product details under the result, warns "This
+    product is past its expiry date" when it is expired, and tells a buyer
+    of a drug or a supplement to confirm it with a pharmacist or the NAFDAC
+    verification service.
+  - The clone detection rules and their numbers did not change. The numbers
+    now live in `detectionConfig`, one entry per category, so a category
+    can get its own numbers later.
+  - `/brand/dashboard` and `/regulator` have a category filter, and
+    `/regulator` has a table with the flags, suspicious scans, not found
+    scans and reports per category.
+  - The report form has an optional category. It is filled in from the
+    verified product when the report comes from `/verify`.
+  - The seed adds the demo batches "Demo Paracetamol 500mg" (drug, made up
+    regulatory number, expiry next year) and "Demo Biscuits" (food, expiry
+    next year), both with 20 codes. Running the seed again changes
+    nothing.
+- Decisions made
+  - The categories live in `src/lib/categories.ts` as plain strings (not
+    imported from the generated client) so the file can also be used in the
+    browser, where the Prisma client does not belong.
+  - A scan of a code that does not exist has no category, so those scans
+    are counted in an extra "Unknown" row of the breakdown table.
+  - The expiry date never changes the result of a scan. A past expiry date
+    is a warning, not a proof of a fake.
+  - The seed keeps its old batch and adds two more, so a fresh database
+    has one batch of every kind that the rules care about.
+- What the next piece should know
+  - `categoryRules` in `src/lib/categories.ts` is the one place for what a
+    category needs.
+  - `detectionConfig` in `src/lib/detection.ts` holds the numbers per
+    category. They are all the same for now.
+
 ## Roadmap
 1 Setup and database. 2 Brand side (create batch, generate codes,
 download). 3 Verify page and scan API. 4 Clone detection. 5 Dashboards
 (brand and regulator). 6 Roles, login, and report-a-fake. 7 Brand signup.
+8 Product categories.
 Then design polish, tests, and deployment.

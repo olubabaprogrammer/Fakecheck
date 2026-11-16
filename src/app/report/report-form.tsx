@@ -5,6 +5,7 @@ import { useActionState, useState } from "react";
 import { submitReport } from "@/app/report/actions";
 import { Button } from "@/components/ui/Button";
 import { FormField } from "@/components/ui/FormField";
+import { categoryLabels, PRODUCT_CATEGORIES } from "@/lib/categories";
 import { NIGERIA_REGIONS } from "@/lib/regions";
 import {
   hasReportErrors,
@@ -22,9 +23,11 @@ const inputClass =
 export function ReportForm({
   initialCode,
   initialRegion,
+  initialCategory,
 }: {
   initialCode: string;
   initialRegion: string;
+  initialCategory: string;
 }) {
   const [state, formAction, pending] = useActionState(
     submitReport,
@@ -40,6 +43,7 @@ export function ReportForm({
       region: String(formData.get("region") ?? ""),
       description: String(formData.get("description") ?? ""),
       code: String(formData.get("code") ?? ""),
+      category: String(formData.get("category") ?? ""),
     };
 
     const errors = validateReportInput(values);
@@ -75,6 +79,27 @@ export function ReportForm({
           maxLength={120}
           className={inputClass}
         />
+      </FormField>
+
+      <FormField
+        label="Category (optional)"
+        htmlFor="category"
+        error={error("category")}
+        hint="What kind of product it was."
+      >
+        <select
+          id="category"
+          name="category"
+          defaultValue={initialCategory}
+          className={inputClass}
+        >
+          <option value="">I do not know</option>
+          {PRODUCT_CATEGORIES.map((value) => (
+            <option key={value} value={value}>
+              {categoryLabels[value]}
+            </option>
+          ))}
+        </select>
       </FormField>
 
       <FormField label="State" htmlFor="region" error={error("region")}>

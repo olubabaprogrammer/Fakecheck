@@ -2,12 +2,14 @@
 
 import { redirect } from "next/navigation";
 
+import type { ProductCategory } from "@/generated/prisma/client";
+
+import { requireBrandUser } from "@/lib/auth";
 import {
   hasErrors,
   validateBatchInput,
   type BatchActionState,
 } from "@/lib/batch";
-import { requireBrandUser } from "@/lib/auth";
 import { insertCodes } from "@/lib/codes";
 import { prisma } from "@/lib/prisma";
 
@@ -22,6 +24,10 @@ export async function createBatch(
     quantity: String(formData.get("quantity") ?? ""),
     producedAt: String(formData.get("producedAt") ?? ""),
     expectedRegion: String(formData.get("expectedRegion") ?? ""),
+    category: String(formData.get("category") ?? ""),
+    expiryDate: String(formData.get("expiryDate") ?? ""),
+    regulatoryNumber: String(formData.get("regulatoryNumber") ?? ""),
+    manufacturerName: String(formData.get("manufacturerName") ?? ""),
   };
 
   const errors = validateBatchInput(values);
@@ -39,6 +45,12 @@ export async function createBatch(
         quantity,
         producedAt: new Date(`${values.producedAt.trim()}T00:00:00.000Z`),
         expectedRegion: values.expectedRegion.trim(),
+        category: values.category.trim() as ProductCategory,
+        expiryDate: values.expiryDate.trim()
+          ? new Date(`${values.expiryDate.trim()}T00:00:00.000Z`)
+          : null,
+        regulatoryNumber: values.regulatoryNumber.trim() || null,
+        manufacturerName: values.manufacturerName.trim() || null,
       },
     });
 

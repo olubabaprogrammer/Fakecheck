@@ -8,6 +8,11 @@ import { FormField } from "@/components/ui/FormField";
 import { PageShell } from "@/components/ui/PageShell";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Table } from "@/components/ui/Table";
+import {
+  categoryLabels,
+  isProductCategory,
+  PRODUCT_CATEGORIES,
+} from "@/lib/categories";
 import { requireRegulatorUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -24,6 +29,7 @@ type Filters = {
   from: string;
   to: string;
   severity: string;
+  category: string;
 };
 
 export default function RegulatorPage({
@@ -59,6 +65,7 @@ async function RegulatorData({
     from: first(query.from),
     to: first(query.to),
     severity: first(query.severity),
+    category: first(query.category),
   };
 
   const createdAt = dateFilter(filters);
@@ -67,14 +74,27 @@ async function RegulatorData({
   )
     ? filters.severity
     : "";
+  const category =
+    filters.category && isProductCategory(filters.category)
+      ? filters.category
+      : "";
 
   const flagWhere = {
     ...(createdAt ? { createdAt } : {}),
     ...(severity ? { severity: severity as "LOW" } : {}),
+    ...(category ? { batch: { category } } : {}),
   };
-  const reportWhere = createdAt ? { createdAt } : {};
+  const reportWhere = {
+    ...(createdAt ? { createdAt } : {}),
+    ...(category ? { category } : {}),
+  };
+  const scanWhere = {
+    ...(createdAt ? { scannedAt: createdAt } : {}),
+    ...(category ? { code: { batch: { category } } } : {}),
+  };
 
-  const [flags, scans, reportCounts, reports] = await Promise.all([
+  const [flags, scans, reportCounts, reports, breakdownFlags, breakdownScans, breakdownReports] =
+    await Promise.all([
     prisma.flag.findMany({
       where: flagWhere,
       orderBy: { createdAt: "desc" },
@@ -97,7 +117,7 @@ async function RegulatorData({
       },
     }),
     prisma.scanEvent.findMany({
-      where: createdAt ? { scannedAt: createdAt } : {},
+      where: scanWhere,
       select: { codeId: true, region: true, result: true, scannedAt: true },
     }),
     prisma.report.groupBy({
@@ -118,7 +138,29 @@ async function RegulatorData({
         codeEntered: true,
         createdAt: true,
         status: true,
+        category: true,
       },
+    }),
+    // The breakdown by category always shows every category, so it uses its
+    // own queries without the category filter.
+    prisma.flag.findMany({
+      where: {
+        ...(createdAt ? { createdAt } : {}),
+        ...(severity ? { severity: severity as "LOW" } : {}),
+      },
+      select: { batch: { select: { category: true } } },
+    }),
+    prisma.scanEvent.findMany({
+      where: createdAt ? { scannedAt: createdAt } : {},
+      select: {
+        result: true,
+        code: { select: { batch: { select: { category: true } } } },
+      },
+    }),
+    prisma.report.groupBy({
+      by: ["category"],
+      where: createdAt ? { createdAt } : {},
+      _count: true,
     }),
   ]);
 
@@ -145,6 +187,11 @@ async function RegulatorData({
   }
 
   const hotspots = buildHotspots(flags, scans, regionByCode, reportCounts);
+  const byCategory = buildCategoryBreakdown(
+    breakdownFlags,
+    breakdownScans,
+    breakdownReports,
+  );
 
   return (
     <div className="space-y-6">
@@ -167,6 +214,21 @@ async function RegulatorData({
               defaultValue={filters.to}
               className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm"
             />
+          </FormField>
+          <FormField label="Category" htmlFor="category">
+            <select
+              id="category"
+              name="category"
+              defaultValue={filters.category}
+              className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="">All categories</option>
+              {PRODUCT_CATEGORIES.map((value) => (
+                <option key={value} value={value}>
+                  {categoryLabels[value]}
+                </option>
+              ))}
+            </select>
           </FormField>
           <FormField label="Severity" htmlFor="severity">
             <select
@@ -202,6 +264,28 @@ async function RegulatorData({
           {hotspots.map((row) => (
             <tr key={row.region} className="border-b border-zinc-100 last:border-0">
               <td className="px-3 py-2">{row.region}</td>
+              <td className="px-3 py-2 tabular-nums">{row.flags}</td>
+              <td className="px-3 py-2 tabular-nums">{row.suspiciousScans}</td>
+              <td className="px-3 py-2 tabular-nums">{row.notFoundScans}</td>
+              <td className="px-3 py-2 tabular-nums">{row.reports}</td>
+            </tr>
+          ))}
+        </Table>
+      </Card>
+
+      <Card title="By category">
+        <Table
+          headers={[
+            "Category",
+            "Flags",
+            "Suspicious scans",
+            "Not found scans",
+            "Reports",
+          ]}
+        >
+          {byCategory.map((row) => (
+            <tr key={row.category} className="border-b border-zinc-100 last:border-0">
+              <td className="px-3 py-2">{row.label}</td>
               <td className="px-3 py-2 tabular-nums">{row.flags}</td>
               <td className="px-3 py-2 tabular-nums">{row.suspiciousScans}</td>
               <td className="px-3 py-2 tabular-nums">{row.notFoundScans}</td>
@@ -319,6 +403,69 @@ function dateFilter(filters: Filters) {
     return { gte: from };
   }
   return { lte: to! };
+}
+
+type CategoryRow = {
+  category: string;
+  label: string;
+  flags: number;
+  suspiciousScans: number;
+  notFoundScans: number;
+  reports: number;
+};
+
+/**
+ * Flags, scans and reports per category.
+ *
+ * A scan of a code that does not exist has no category (nobody can say what
+ * an unknown code was supposed to be), and a report without a category has
+ * none either. Those rows are counted as "Unknown".
+ */
+function buildCategoryBreakdown(
+  flags: { batch: { category: string } | null }[],
+  scans: {
+    result: string;
+    code: { batch: { category: string } } | null;
+  }[],
+  reports: { category: string | null; _count: number }[],
+): CategoryRow[] {
+  const rows = new Map<string, CategoryRow>();
+
+  const row = (category: string | null): CategoryRow => {
+    const key = category ?? "UNKNOWN";
+    const existing = rows.get(key);
+    if (existing) return existing;
+    const created: CategoryRow = {
+      category: key,
+      label: category ? categoryLabels[category as never] ?? category : "Unknown",
+      flags: 0,
+      suspiciousScans: 0,
+      notFoundScans: 0,
+      reports: 0,
+    };
+    rows.set(key, created);
+    return created;
+  };
+
+  for (const flag of flags) {
+    row(flag.batch?.category ?? null).flags += 1;
+  }
+
+  for (const scan of scans) {
+    const category = scan.code ? scan.code.batch.category : null;
+    if (scan.result === "SUSPICIOUS") {
+      row(category).suspiciousScans += 1;
+    }
+    if (scan.result === "NOT_FOUND") {
+      row(category).notFoundScans += 1;
+    }
+  }
+
+  for (const report of reports) {
+    row(report.category).reports += report._count;
+  }
+
+  return Array.from(rows.values()).sort((a, b) => b.flags - a.flags);
 }
 
 type HotspotRow = {

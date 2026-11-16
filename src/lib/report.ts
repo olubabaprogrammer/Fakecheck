@@ -1,3 +1,4 @@
+import { isProductCategory } from "@/lib/categories";
 import { isRegion } from "@/lib/regions";
 
 export const MAX_NAME_LENGTH = 120;
@@ -9,6 +10,7 @@ export type ReportFormValues = {
   region: string;
   description: string;
   code: string;
+  category: string;
 };
 
 export type ReportFormField =
@@ -16,7 +18,8 @@ export type ReportFormField =
   | "shopName"
   | "region"
   | "description"
-  | "code";
+  | "code"
+  | "category";
 
 export type ReportFormErrors = Partial<Record<ReportFormField, string>>;
 
@@ -59,6 +62,13 @@ export function validateReportInput(values: ReportFormValues): ReportFormErrors 
   const code = values.code.trim().toUpperCase();
   if (code && !/^[A-Z0-9]{1,64}$/.test(code)) {
     errors.code = "A code only uses letters and digits.";
+  }
+
+  // The category is optional, but when it is filled in it has to be one of
+  // the known categories.
+  const category = values.category.trim();
+  if (category && !isProductCategory(category)) {
+    errors.category = "Choose one of the categories.";
   }
 
   return errors;

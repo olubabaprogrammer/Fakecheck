@@ -3,11 +3,15 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { connection } from "next/server";
 
+import type { ProductCategory } from "@/generated/prisma/client";
+
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { FormField } from "@/components/ui/FormField";
 import { PageShell } from "@/components/ui/PageShell";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Table } from "@/components/ui/Table";
+import { categoryLabels, isProductCategory, PRODUCT_CATEGORIES } from "@/lib/categories";
 import { getCurrentBrand } from "@/lib/currentBrand";
 import { formatDate } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
@@ -20,7 +24,9 @@ export const metadata = {
 
 const DAYS = 14;
 
-export default function BrandDashboardPage() {
+export default function BrandDashboardPage({
+  searchParams,
+}: PageProps<"/brand/dashboard">) {
   return (
     <PageShell
       title="Dashboard"
@@ -39,13 +45,17 @@ export default function BrandDashboardPage() {
       }
     >
       <Suspense fallback={<p className="text-sm text-zinc-600">Loading dashboard...</p>}>
-        <BrandDashboard />
+        <BrandDashboard searchParams={searchParams} />
       </Suspense>
     </PageShell>
   );
 }
 
-async function BrandDashboard() {
+async function BrandDashboard({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
   await connection();
 
   const brand = await getCurrentBrand();
@@ -53,17 +63,32 @@ async function BrandDashboard() {
     redirect("/login");
   }
 
+  const query = await searchParams;
+  const rawCategory = Array.isArray(query.category)
+    ? query.category[0]
+    : query.category;
+  const category: ProductCategory | "" =
+    rawCategory && isProductCategory(rawCategory)
+      ? (rawCategory as ProductCategory)
+      : "";
+
   // Every number on this page belongs to the brand of the signed in user.
-  const brandFilter = { code: { batch: { brandId: brand.id } } };
-  const flagFilter = { batch: { brandId: brand.id } };
+  // The category filter narrows them down further.
+  const categoryFilter = category ? { category } : {};
+  const brandFilter = {
+    code: { batch: { brandId: brand.id, ...categoryFilter } },
+  };
+  const flagFilter = { batch: { brandId: brand.id, ...categoryFilter } };
   const startOfWindow = new Date();
   startOfWindow.setUTCHours(0, 0, 0, 0);
   startOfWindow.setUTCDate(startOfWindow.getUTCDate() - (DAYS - 1));
 
   const [batches, codes, scans, openFlags, flags, windowScans] =
     await Promise.all([
-      prisma.batch.count({ where: { brandId: brand.id } }),
-      prisma.code.count({ where: { batch: { brandId: brand.id } } }),
+      prisma.batch.count({ where: { brandId: brand.id, ...categoryFilter } }),
+      prisma.code.count({
+        where: { batch: { brandId: brand.id, ...categoryFilter } },
+      }),
       prisma.scanEvent.count({ where: brandFilter }),
       prisma.flag.count({ where: { ...flagFilter, resolved: false } }),
       prisma.flag.findMany({
@@ -87,7 +112,7 @@ async function BrandDashboard() {
     ]);
 
   const scansPerDay = countPerDay(windowScans, startOfWindow, DAYS);
-  const perBatch = await batchScanCounts(brand.id);
+  const perBatch = await batchScanCounts(brand.id, category);
 
   if (batches === 0) {
     return (
@@ -110,6 +135,29 @@ async function BrandDashboard() {
 
   return (
     <div className="space-y-6">
+      <Card title="Filters">
+        <form method="get" className="flex flex-wrap items-end gap-4">
+          <div className="w-48">
+            <FormField label="Category" htmlFor="category">
+              <select
+                id="category"
+                name="category"
+                defaultValue={category}
+                className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm"
+              >
+                <option value="">All categories</option>
+                {PRODUCT_CATEGORIES.map((value) => (
+                  <option key={value} value={value}>
+                    {categoryLabels[value]}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          </div>
+          <Button type="submit">Apply</Button>
+        </form>
+      </Card>
+
       <section className="grid gap-4 sm:grid-cols-4">
         <Total label="Batches" value={batches} />
         <Total label="Codes" value={codes} />
@@ -205,15 +253,17 @@ function countPerDay(
   return rows;
 }
 
-async function batchScanCounts(brandId: string) {
+async function batchScanCounts(brandId: string, category: ProductCategory | "") {
+  const categoryFilter = category ? { category } : {};
+
   const batches = await prisma.batch.findMany({
-    where: { brandId },
+    where: { brandId, ...categoryFilter },
     select: { id: true, productName: true },
     orderBy: { createdAt: "desc" },
   });
 
   const codes = await prisma.code.findMany({
-    where: { batch: { brandId } },
+    where: { batch: { brandId, ...categoryFilter } },
     select: { id: true, batchId: true },
   });
 

@@ -1,21 +1,74 @@
 import { CodeStatus, FlagSeverity, FlagType, ScanResult } from "@/generated/prisma/client";
 
-/**
- * All the numbers of the clone detection in one place, so they can be
- * changed (and read) without hunting through the rules.
- */
-export const detectionThresholds = {
+import {
+  DEFAULT_CATEGORY,
+  isProductCategory,
+  type ProductCategory,
+} from "@/lib/categories";
+
+export type DetectionThresholds = {
   /** Distinct devices on one claimed code that make it suspicious. */
-  multiDeviceSuspiciousDevices: 2,
+  multiDeviceSuspiciousDevices: number;
   /** Distinct devices on one claimed code that burn the code. */
-  multiDeviceBurnDevices: 3,
+  multiDeviceBurnDevices: number;
   /** Two scans from different regions inside this window are a clone. */
-  multiRegionWindowMs: 60 * 60 * 1000,
+  multiRegionWindowMs: number;
   /** Unknown codes needed to call it a spike. */
-  notFoundSpikeCount: 5,
+  notFoundSpikeCount: number;
   /** Window the unknown codes are counted in. */
-  notFoundSpikeWindowMs: 60 * 60 * 1000,
-} as const;
+  notFoundSpikeWindowMs: number;
+};
+
+/**
+ * All the numbers of the clone detection in one place, per category, so they
+ * can be changed (and read) without hunting through the rules.
+ *
+ * Every category uses the same values for now. A category can get its own
+ * numbers later without touching the rules themselves.
+ */
+export const detectionConfig: Record<ProductCategory, DetectionThresholds> = {
+  DRINK: {
+    multiDeviceSuspiciousDevices: 2,
+    multiDeviceBurnDevices: 3,
+    multiRegionWindowMs: 60 * 60 * 1000,
+    notFoundSpikeCount: 5,
+    notFoundSpikeWindowMs: 60 * 60 * 1000,
+  },
+  FOOD: {
+    multiDeviceSuspiciousDevices: 2,
+    multiDeviceBurnDevices: 3,
+    multiRegionWindowMs: 60 * 60 * 1000,
+    notFoundSpikeCount: 5,
+    notFoundSpikeWindowMs: 60 * 60 * 1000,
+  },
+  DRUG: {
+    multiDeviceSuspiciousDevices: 2,
+    multiDeviceBurnDevices: 3,
+    multiRegionWindowMs: 60 * 60 * 1000,
+    notFoundSpikeCount: 5,
+    notFoundSpikeWindowMs: 60 * 60 * 1000,
+  },
+  SUPPLEMENT: {
+    multiDeviceSuspiciousDevices: 2,
+    multiDeviceBurnDevices: 3,
+    multiRegionWindowMs: 60 * 60 * 1000,
+    notFoundSpikeCount: 5,
+    notFoundSpikeWindowMs: 60 * 60 * 1000,
+  },
+};
+
+/**
+ * The numbers that belong to a category. An unknown category (a code that
+ * was not found) falls back to the default one.
+ */
+export function getDetectionConfig(
+  category: string | null | undefined,
+): DetectionThresholds {
+  if (category && isProductCategory(category)) {
+    return detectionConfig[category];
+  }
+  return detectionConfig[DEFAULT_CATEGORY];
+}
 
 export type DetectionScan = {
   deviceId: string;
@@ -27,7 +80,7 @@ export type DetectionContext = {
   /** The code that was found, or null when nothing matched. */
   code: { id: string; value: string; status: CodeStatus } | null;
   /** The batch of that code, or null when nothing matched. */
-  batch: { id: string; expectedRegion: string } | null;
+  batch: { id: string; expectedRegion: string; category: string } | null;
   /** The scan that is being judged. */
   scan: DetectionScan;
   /** The scans of this code that came before (any device). */
@@ -65,8 +118,11 @@ export function evaluateScan(context: DetectionContext): DetectionOutcome {
   const { code, batch, scan, previousScans, notFoundScans, enteredCode } = context;
   const flags: DetectionFlag[] = [];
 
+  // The numbers of the rules depend on the category of the product.
+  const thresholds = getDetectionConfig(batch?.category);
+
   if (!code || !batch) {
-    return notFoundOutcome(enteredCode, scan, notFoundScans, flags);
+    return notFoundOutcome(enteredCode, scan, notFoundScans, flags, thresholds);
   }
 
   const scans = [...previousScans, scan].sort(
@@ -104,7 +160,7 @@ export function evaluateScan(context: DetectionContext): DetectionOutcome {
 
   // Rule: the same code seen on several devices.
   if (code.status !== CodeStatus.UNUSED) {
-    if (devices.size >= detectionThresholds.multiDeviceBurnDevices) {
+    if (devices.size >= thresholds.multiDeviceBurnDevices) {
       result = ScanResult.SUSPICIOUS;
       burnCode = true;
       flags.push({
@@ -119,7 +175,7 @@ export function evaluateScan(context: DetectionContext): DetectionOutcome {
       });
       message =
         "This code was scanned by several devices. It was burned and the product may be cloned.";
-    } else if (devices.size >= detectionThresholds.multiDeviceSuspiciousDevices) {
+    } else if (devices.size >= thresholds.multiDeviceSuspiciousDevices) {
       result = ScanResult.SUSPICIOUS;
       flags.push({
         type: FlagType.MULTI_DEVICE,
@@ -130,7 +186,7 @@ export function evaluateScan(context: DetectionContext): DetectionOutcome {
   }
 
   // Rule: the same code scanned from two regions within an hour.
-  if (hasMultiRegion(scans, detectionThresholds.multiRegionWindowMs)) {
+  if (hasMultiRegion(scans, thresholds.multiRegionWindowMs)) {
     result = ScanResult.SUSPICIOUS;
     flags.push({
       type: FlagType.MULTI_REGION,
@@ -188,9 +244,10 @@ function notFoundOutcome(
   scan: DetectionScan,
   notFoundScans: { enteredCode: string; region: string | null; scannedAt: Date }[],
   flags: DetectionFlag[],
+  thresholds: DetectionThresholds,
 ): DetectionOutcome {
   const windowStart =
-    scan.scannedAt.getTime() - detectionThresholds.notFoundSpikeWindowMs;
+    scan.scannedAt.getTime() - thresholds.notFoundSpikeWindowMs;
 
   const recent = notFoundScans.filter(
     (entry) => entry.scannedAt.getTime() >= windowStart,
@@ -208,7 +265,7 @@ function notFoundOutcome(
 
   const spikeCount = Math.max(sameCodeCount, sameRegionCount) + 1;
 
-  if (spikeCount >= detectionThresholds.notFoundSpikeCount) {
+  if (spikeCount >= thresholds.notFoundSpikeCount) {
     flags.push({
       type: FlagType.NOT_FOUND_SPIKE,
       severity: FlagSeverity.MEDIUM,

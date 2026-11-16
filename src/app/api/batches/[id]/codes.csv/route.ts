@@ -30,7 +30,7 @@ export async function GET(
 
   const batch = await prisma.batch.findFirst({
     where: { id, brandId: brand.id },
-    select: { id: true, productName: true },
+    select: { id: true, productName: true, category: true },
   });
 
   if (!batch) {
@@ -44,12 +44,12 @@ export async function GET(
   });
 
   const lines = [
-    "code,status,verifyUrl",
+    "code,status,category,verifyUrl",
     ...codes.map(
       (code) =>
         `${escapeCsv(code.value)},${escapeCsv(code.status)},${escapeCsv(
-          buildVerifyUrl(code.value),
-        )}`,
+          batch.category,
+        )},${escapeCsv(buildVerifyUrl(code.value))}`,
     ),
   ];
 

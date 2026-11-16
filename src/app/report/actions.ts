@@ -2,12 +2,14 @@
 
 import { redirect } from "next/navigation";
 
+import type { ProductCategory } from "@/generated/prisma/client";
+
+import { prisma } from "@/lib/prisma";
 import {
   hasReportErrors,
   validateReportInput,
   type ReportActionState,
 } from "@/lib/report";
-import { prisma } from "@/lib/prisma";
 
 export async function submitReport(
   _previous: ReportActionState,
@@ -19,6 +21,7 @@ export async function submitReport(
     region: String(formData.get("region") ?? ""),
     description: String(formData.get("description") ?? ""),
     code: String(formData.get("code") ?? ""),
+    category: String(formData.get("category") ?? ""),
   };
 
   const errors = validateReportInput(values);
@@ -27,6 +30,7 @@ export async function submitReport(
   }
 
   const code = values.code.trim().toUpperCase();
+  const category = values.category.trim();
 
   await prisma.report.create({
     data: {
@@ -35,6 +39,7 @@ export async function submitReport(
       region: values.region.trim(),
       description: values.description.trim(),
       codeEntered: code || null,
+      category: category ? (category as ProductCategory) : null,
     },
   });
 

@@ -6,7 +6,9 @@ import QRCode from "qrcode";
 
 import { ButtonLink } from "@/components/ui/Button";
 import { buildVerifyUrl } from "@/lib/appUrl";
+import { categoryLabel } from "@/lib/categories";
 import { getCurrentBrand } from "@/lib/currentBrand";
+import { formatDate } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 
 import { PrintButton } from "./print-button";
@@ -72,7 +74,15 @@ async function QrSheet({
 
   const batch = await prisma.batch.findFirst({
     where: { id, brandId: brand.id },
-    select: { id: true, productName: true, quantity: true },
+    select: {
+      id: true,
+      productName: true,
+      quantity: true,
+      category: true,
+      expiryDate: true,
+      regulatoryNumber: true,
+      manufacturerName: true,
+    },
   });
 
   if (!batch) {
@@ -130,6 +140,16 @@ async function QrSheet({
           <p className="mt-1 text-sm text-zinc-600">
             Page {currentPage} of {totalPages} - {total} codes -{" "}
             {CODES_PER_PAGE} per page
+          </p>
+          <p className="mt-1 text-sm text-zinc-600">
+            {categoryLabel(batch.category)}
+            {batch.expiryDate
+              ? ` - expires ${formatDate(batch.expiryDate)}`
+              : ""}
+            {batch.manufacturerName ? ` - ${batch.manufacturerName}` : ""}
+            {batch.regulatoryNumber
+              ? ` - regulatory number ${batch.regulatoryNumber}`
+              : ""}
           </p>
         </div>
 

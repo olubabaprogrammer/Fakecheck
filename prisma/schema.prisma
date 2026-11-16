@@ -46,6 +46,13 @@ enum ReportStatus {
   REVIEWED
 }
 
+enum ProductCategory {
+  DRINK
+  FOOD
+  DRUG
+  SUPPLEMENT
+}
+
 model Brand {
   id        String   @id @default(cuid())
   name      String
@@ -67,32 +74,38 @@ model User {
 }
 
 model Report {
-  id           String       @id @default(cuid())
+  id           String          @id @default(cuid())
   productName  String
   shopName     String
   region       String
   description  String
   codeEntered  String?
-  createdAt    DateTime     @default(now())
-  status       ReportStatus @default(NEW)
+  category     ProductCategory?
+  createdAt    DateTime        @default(now())
+  status       ReportStatus    @default(NEW)
 
   @@index([createdAt])
   @@index([status])
 }
 
 model Batch {
-  id             String   @id @default(cuid())
-  brandId        String
-  productName    String
-  quantity       Int
-  producedAt     DateTime
-  expectedRegion String
-  createdAt      DateTime @default(now())
-  brand          Brand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
-  codes          Code[]
-  flags          Flag[]
+  id               String          @id @default(cuid())
+  brandId          String
+  productName      String
+  quantity         Int
+  producedAt       DateTime
+  expectedRegion   String
+  category         ProductCategory @default(DRINK)
+  expiryDate       DateTime?
+  regulatoryNumber String?
+  manufacturerName String?
+  createdAt        DateTime        @default(now())
+  brand            Brand           @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  codes            Code[]
+  flags            Flag[]
 
   @@index([brandId])
+  @@index([category])
 }
 
 model Code {

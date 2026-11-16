@@ -54,8 +54,15 @@ async function ReportLoader({
 
   const code = first(query.code).toUpperCase();
   const region = first(query.region);
+  const category = first(query.category);
 
-  return <ReportForm initialCode={code} initialRegion={region} />;
+  return (
+    <ReportForm
+      initialCode={code}
+      initialRegion={region}
+      initialCategory={category}
+    />
+  );
 }
 
 function first(value: string | string[] | undefined): string {

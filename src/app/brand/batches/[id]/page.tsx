@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { PageShell } from "@/components/ui/PageShell";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Table } from "@/components/ui/Table";
+import { categoryLabel } from "@/lib/categories";
 import { getCurrentBrand } from "@/lib/currentBrand";
 import { formatDate } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
@@ -109,6 +110,16 @@ async function BatchDetails({ params }: { params: Promise<{ id: string }> }) {
         <Detail label="Region" value={batch.expectedRegion} />
         <Detail label="Produced" value={formatDate(batch.producedAt)} />
         <Detail label="Brand" value={brand.name} />
+      </dl>
+
+      <dl className="mt-4 grid gap-4 sm:grid-cols-4">
+        <Detail label="Category" value={categoryLabel(batch.category)} />
+        <Detail
+          label="Expires"
+          value={batch.expiryDate ? formatDate(batch.expiryDate) : "-"}
+        />
+        <Detail label="Regulatory number" value={batch.regulatoryNumber ?? "-"} />
+        <Detail label="Manufacturer" value={batch.manufacturerName ?? "-"} />
       </dl>
 
       <Card title="Codes by status">

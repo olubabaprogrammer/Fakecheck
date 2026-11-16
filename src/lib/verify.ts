@@ -1,6 +1,6 @@
 import { ScanResult } from "@/generated/prisma/client";
 
-import { evaluateScan, detectionThresholds } from "@/lib/detection";
+import { evaluateScan, getDetectionConfig } from "@/lib/detection";
 import { prisma } from "@/lib/prisma";
 import { isRegion } from "@/lib/regions";
 
@@ -21,6 +21,12 @@ export type VerifyCodeInfo = {
   productName: string;
   brandName: string;
   expectedRegion: string;
+  category: string;
+  expiryDate: string | null;
+  regulatoryNumber: string | null;
+  manufacturerName: string | null;
+  /** True when the batch is past its expiry date. */
+  expired: boolean;
 };
 
 export type VerifyFlag = {
@@ -128,6 +134,19 @@ function readCoordinate(
 }
 
 /**
+ * A product is expired when its expiry date is in the past. The result of
+ * the scan does not change because of it: the code is still the code of the
+ * batch, the pack is just past its date.
+ */
+export function isExpired(
+  expiryDate: Date | null,
+  now: Date = new Date(),
+): boolean {
+  if (!expiryDate) return false;
+  return expiryDate.getTime() < now.getTime();
+}
+
+/**
  * Records one verification attempt, asks the clone detection for the result
  * and stores the scan, the new code status and the new flags in one
  * transaction.
@@ -156,7 +175,8 @@ export async function processVerification(
         result: ScanResult.NOT_FOUND,
         scannedAt: {
           gte: new Date(
-            scannedAt.getTime() - detectionThresholds.notFoundSpikeWindowMs,
+            scannedAt.getTime() -
+              getDetectionConfig(code?.batch.category).notFoundSpikeWindowMs,
           ),
         },
       },
@@ -169,7 +189,11 @@ export async function processVerification(
       ? { id: code.id, value: code.value, status: code.status }
       : null,
     batch: code
-      ? { id: code.batch.id, expectedRegion: code.batch.expectedRegion }
+      ? {
+          id: code.batch.id,
+          expectedRegion: code.batch.expectedRegion,
+          category: code.batch.category,
+        }
       : null,
     scan: {
       deviceId: input.deviceId,
@@ -245,6 +269,13 @@ export async function processVerification(
         productName: code.batch.productName,
         brandName: code.batch.brand.name,
         expectedRegion: code.batch.expectedRegion,
+        category: code.batch.category,
+        expiryDate: code.batch.expiryDate
+          ? code.batch.expiryDate.toISOString()
+          : null,
+        regulatoryNumber: code.batch.regulatoryNumber,
+        manufacturerName: code.batch.manufacturerName,
+        expired: isExpired(code.batch.expiryDate, scannedAt),
       }
     : null;
 
