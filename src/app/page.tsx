@@ -9,40 +9,25 @@ import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LimitsStrip } from "@/components/landing/LimitsStrip";
 import { TrustStats, TrustStatsSkeleton } from "@/components/landing/TrustStats";
 import { WhatWeCatch } from "@/components/landing/WhatWeCatch";
-import { SectionHeading } from "@/components/ui/SectionHeading";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export default function Home() {
   return (
-    <div className="min-h-screen bg-background text-ink">
-      <main>
+    <div className="mx-auto w-full max-w-3xl space-y-10 px-4 py-8">
+      <main className="space-y-10">
         <Hero />
 
         <Categories />
 
-        <section
-          aria-labelledby="trust-title"
-          className="border-b border-border bg-background"
-        >
-          <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 md:py-24">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <SectionHeading
-                id="trust-title"
-                eyebrow="Live counts"
-                title="The platform, in numbers."
-              />
-              <p className="text-sm text-muted-text">
-                A signed-in brand sees its own counts.
-              </p>
-            </div>
+        <section aria-labelledby="trust-title" className="space-y-4">
+          <p>Live counts</p>
+          <h2 id="trust-title">The platform, in numbers.</h2>
+          <p>A signed-in brand sees its own counts.</p>
 
-            <div className="mt-8">
-              <Suspense fallback={<TrustStatsSkeleton />}>
-                <Counts />
-              </Suspense>
-            </div>
-          </div>
+          <Suspense fallback={<TrustStatsSkeleton />}>
+            <Counts />
+          </Suspense>
         </section>
 
         <HowItWorks />
