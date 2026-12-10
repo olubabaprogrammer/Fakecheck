@@ -1,35 +1,61 @@
 import Link from "next/link";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
+
+import { ArrowRightIcon } from "@/components/ui/Icons";
 
 type Variant = "primary" | "secondary";
 
 const variants: Record<Variant, string> = {
   primary:
-    "bg-zinc-900 text-white hover:bg-zinc-700 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200",
+    "bg-ink text-background hover:bg-ink/85",
   secondary:
-    "border border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800",
+    "border border-border bg-transparent text-ink hover:border-ink/40 hover:bg-muted/60",
 };
 
 const base =
-  "inline-flex items-center justify-center rounded-md px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60";
+  "group inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium uppercase tracking-[0.12em] motion-safe:transition-all motion-safe:duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss disabled:cursor-not-allowed disabled:opacity-50";
 
 export function Button({
   variant = "primary",
+  trailingArrow = false,
   className = "",
+  children,
   ...props
-}: ComponentProps<"button"> & { variant?: Variant }) {
+}: ComponentProps<"button"> & {
+  variant?: Variant;
+  trailingArrow?: boolean;
+  children?: ReactNode;
+}) {
   return (
     <button
       {...props}
       className={`${base} ${variants[variant]} ${className}`}
-    />
+    >
+      <span>{children}</span>
+      {trailingArrow ? (
+        <ArrowRightIcon className="h-3.5 w-3.5 shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:translate-x-1" />
+      ) : null}
+    </button>
   );
 }
 
 export function ButtonLink({
   variant = "primary",
+  trailingArrow = false,
   className = "",
+  children,
   ...props
-}: ComponentProps<typeof Link> & { variant?: Variant }) {
-  return <Link {...props} className={`${base} ${variants[variant]} ${className}`} />;
+}: ComponentProps<typeof Link> & {
+  variant?: Variant;
+  trailingArrow?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <Link {...props} className={`${base} ${variants[variant]} ${className}`}>
+      <span>{children}</span>
+      {trailingArrow ? (
+        <ArrowRightIcon className="h-3.5 w-3.5 shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:translate-x-1" />
+      ) : null}
+    </Link>
+  );
 }

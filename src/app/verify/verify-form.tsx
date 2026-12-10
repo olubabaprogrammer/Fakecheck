@@ -1,10 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 
-import { Button } from "@/components/ui/Button";
-import { FormField } from "@/components/ui/FormField";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { FormField, inputClassName } from "@/components/ui/FormField";
+import {
+  AlertCircleIcon,
+  AlertTriangleIcon,
+  CheckCircleIcon,
+  CloseCircleIcon,
+} from "@/components/ui/Icons";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { categoryLabel, needsMedicineNotice } from "@/lib/categories";
 import { NIGERIA_REGIONS } from "@/lib/regions";
@@ -26,8 +31,34 @@ type VerifyResponse = {
   } | null;
 };
 
-const inputClass =
-  "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10";
+const verdictAppearance: Record<
+  VerifyResponse["result"],
+  {
+    surface: string;
+    label: string;
+    text: string;
+    Icon: typeof CheckCircleIcon;
+  }
+> = {
+  GENUINE: {
+    surface: "border-moss/30 bg-moss/12",
+    label: "GENUINE",
+    text: "text-moss-text",
+    Icon: CheckCircleIcon,
+  },
+  SUSPICIOUS: {
+    surface: "border-amber/30 bg-amber/12",
+    label: "SUSPICIOUS",
+    text: "text-amber-text",
+    Icon: AlertTriangleIcon,
+  },
+  NOT_FOUND: {
+    surface: "border-terracotta/30 bg-terracotta/12",
+    label: "NOT FOUND",
+    text: "text-terracotta-text",
+    Icon: CloseCircleIcon,
+  },
+};
 
 export function VerifyForm({ initialCode }: { initialCode: string }) {
   const [region, setRegion] = useState("");
@@ -104,9 +135,11 @@ export function VerifyForm({ initialCode }: { initialCode: string }) {
     }
   }
 
+  const verdict = outcome ? verdictAppearance[outcome.result] : null;
+
   return (
-    <div className="space-y-6">
-      <form onSubmit={handleSubmit} className="space-y-4">
+    <div className="space-y-8">
+      <form onSubmit={handleSubmit} className="space-y-5">
         <FormField
           label="Product code"
           htmlFor="code"
@@ -118,9 +151,11 @@ export function VerifyForm({ initialCode }: { initialCode: string }) {
             type="text"
             defaultValue={initialCode}
             autoComplete="off"
+            autoCapitalize="characters"
             spellCheck={false}
+            placeholder="ABCD123456"
             required
-            className={`${inputClass} font-mono uppercase`}
+            className={`${inputClassName} h-16 px-4 text-center font-mono text-xl uppercase tracking-[0.18em] sm:text-2xl`}
           />
         </FormField>
 
@@ -134,7 +169,7 @@ export function VerifyForm({ initialCode }: { initialCode: string }) {
             name="region"
             value={region}
             onChange={(event) => setRegion(event.target.value)}
-            className={inputClass}
+            className={inputClassName}
           >
             <option value="">I do not want to say</option>
             {NIGERIA_REGIONS.map((name) => (
@@ -145,122 +180,164 @@ export function VerifyForm({ initialCode }: { initialCode: string }) {
           </select>
         </FormField>
 
-        <div>
-          <Button type="button" variant="secondary" onClick={useMyLocation}>
-            Use my location
-          </Button>
-          <p className="mt-2 text-sm text-zinc-600">
-            {position
-              ? `Location: ${position.lat}, ${position.lng}`
-              : "No location shared."}
-          </p>
+        <div className="rounded-xl border border-border bg-background px-4 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted-text">
+              {position
+                ? `Location: ${position.lat}, ${position.lng}`
+                : "No location shared."}
+            </p>
+            <Button type="button" variant="secondary" onClick={useMyLocation}>
+              Use my location
+            </Button>
+          </div>
           {locationError ? (
-            <p className="mt-1 text-sm text-red-600">{locationError}</p>
+            <p className="mt-2 flex items-center gap-1.5 text-sm text-terracotta-text">
+              <AlertCircleIcon className="h-4 w-4 shrink-0" />
+              <span>{locationError}</span>
+            </p>
           ) : null}
         </div>
 
-        {error ? <p className="text-sm text-red-600">{error}</p> : null}
+        {error ? (
+          <p className="flex items-center gap-1.5 text-sm text-terracotta-text">
+            <AlertCircleIcon className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </p>
+        ) : null}
 
-        <Button type="submit" disabled={pending}>
+        <Button
+          type="submit"
+          disabled={pending}
+          trailingArrow={!pending}
+          className="w-full sm:w-auto"
+        >
           {pending ? "Checking..." : "Verify"}
         </Button>
       </form>
 
-      {outcome ? (
-        <section className="rounded-lg border border-zinc-200 p-4">
-          <h2 className="text-base font-medium">Result</h2>
-          <div className="mt-2">
-            <StatusBadge value={outcome.result} />
-          </div>
-          <p className="mt-2 text-sm">{outcome.message}</p>
-          {outcome.code ? (
-            <>
-              <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-                <div>
-                  <dt className="text-xs uppercase tracking-wide text-zinc-500">
-                    Product
-                  </dt>
-                  <dd>{outcome.code.productName}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs uppercase tracking-wide text-zinc-500">
-                    Brand
-                  </dt>
-                  <dd>{outcome.code.brandName}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs uppercase tracking-wide text-zinc-500">
-                    Code status
-                  </dt>
-                  <dd>{outcome.code.status}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs uppercase tracking-wide text-zinc-500">
-                    Expected region
-                  </dt>
-                  <dd>{outcome.code.expectedRegion}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs uppercase tracking-wide text-zinc-500">
-                    Category
-                  </dt>
-                  <dd>{categoryLabel(outcome.code.category)}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs uppercase tracking-wide text-zinc-500">
-                    Expires
-                  </dt>
-                  <dd>
-                    {outcome.code.expiryDate
-                      ? formatDate(outcome.code.expiryDate)
-                      : "-"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs uppercase tracking-wide text-zinc-500">
-                    Regulatory number
-                  </dt>
-                  <dd>{outcome.code.regulatoryNumber ?? "-"}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs uppercase tracking-wide text-zinc-500">
-                    Manufacturer
-                  </dt>
-                  <dd>{outcome.code.manufacturerName ?? "-"}</dd>
-                </div>
-              </dl>
-
-              {outcome.code.expired ? (
-                <p className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                  This product is past its expiry date
+      <div aria-live="polite">
+        {outcome && verdict ? (
+          <section
+            className={`fc-fade rounded-2xl border p-6 sm:p-8 ${verdict.surface}`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className={`flex items-center gap-3 ${verdict.text}`}>
+                <verdict.Icon className="h-7 w-7 shrink-0" />
+                <p className="text-3xl font-semibold tracking-tight sm:text-4xl">
+                  {verdict.label}
                 </p>
-              ) : null}
+              </div>
+              <StatusBadge value={outcome.result} />
+            </div>
 
-              {needsMedicineNotice(outcome.code.category) ? (
-              <p className="mt-3 text-sm text-zinc-700">
-                  Always confirm medicines with a pharmacist or the NAFDAC
-                  verification service.
-                </p>
-              ) : null}
-            </>
-          ) : null}
-
-          {outcome.result !== "GENUINE" ? (
-            <p className="mt-4">
-              <Link
-                href={reportHref(
-                  submitted.code,
-                  submitted.region,
-                  outcome.code?.category ?? null,
-                )}
-                className="rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white transition hover:bg-zinc-700"
-              >
-                Report this product
-              </Link>
+            <p className="mt-4 text-base leading-relaxed text-ink">
+              {outcome.message}
             </p>
-          ) : null}
-        </section>
-      ) : null}
+
+            {outcome.code ? (
+              <div className="mt-6 rounded-2xl border border-border bg-surface p-5 sm:p-6">
+                <dl className="grid gap-4 text-[15px] sm:grid-cols-2">
+                  <div>
+                    <dt className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text">
+                      Product
+                    </dt>
+                    <dd className="mt-1 font-medium text-ink">
+                      {outcome.code.productName}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text">
+                      Brand
+                    </dt>
+                    <dd className="mt-1 font-medium text-ink">
+                      {outcome.code.brandName}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text">
+                      Code status
+                    </dt>
+                    <dd className="mt-1 font-mono text-sm text-ink">
+                      {outcome.code.status}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text">
+                      Expected region
+                    </dt>
+                    <dd className="mt-1 text-ink">{outcome.code.expectedRegion}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text">
+                      Category
+                    </dt>
+                    <dd className="mt-1 text-ink">
+                      {categoryLabel(outcome.code.category)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text">
+                      Expires
+                    </dt>
+                    <dd className="mt-1 text-ink">
+                      {outcome.code.expiryDate
+                        ? formatDate(outcome.code.expiryDate)
+                        : "-"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text">
+                      Regulatory number
+                    </dt>
+                    <dd className="mt-1 font-mono text-sm text-ink">
+                      {outcome.code.regulatoryNumber ?? "-"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text">
+                      Manufacturer
+                    </dt>
+                    <dd className="mt-1 text-ink">
+                      {outcome.code.manufacturerName ?? "-"}
+                    </dd>
+                  </div>
+                </dl>
+
+                {outcome.code.expired ? (
+                  <p className="mt-5 flex items-center gap-2 rounded-xl border border-amber/30 bg-amber/12 px-4 py-3 text-sm font-medium text-amber-text">
+                    <AlertTriangleIcon className="h-4 w-4 shrink-0" />
+                    <span>This product is past its expiry date</span>
+                  </p>
+                ) : null}
+
+                {needsMedicineNotice(outcome.code.category) ? (
+                  <p className="mt-4 border-t border-border pt-4 text-sm leading-relaxed text-muted-text">
+                    Always confirm medicines with a pharmacist or the NAFDAC
+                    verification service.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
+            {outcome.result !== "GENUINE" ? (
+              <div className="mt-6">
+                <ButtonLink
+                  href={reportHref(
+                    submitted.code,
+                    submitted.region,
+                    outcome.code?.category ?? null,
+                  )}
+                  variant="primary"
+                  trailingArrow
+                >
+                  Report this product
+                </ButtonLink>
+              </div>
+            ) : null}
+          </section>
+        ) : null}
+      </div>
     </div>
   );
 }

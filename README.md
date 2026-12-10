@@ -510,9 +510,109 @@ hours. All the numbers live in `detectionConfig` at the top of
   - `detectionConfig` in `src/lib/detection.ts` holds the numbers per
     category. They are all the same for now.
 
+### Piece 9: Landing page design (built, not yet reviewed by the user)
+- Files created or changed
+  - Created: `src/components/landing/Hero.tsx`,
+    `src/components/landing/HeroVerifyForm.tsx`,
+    `src/components/landing/ScanResultMock.tsx`,
+    `src/components/landing/TrustStats.tsx`,
+    `src/components/landing/HowItWorks.tsx`,
+    `src/components/landing/WhatWeCatch.tsx`,
+    `src/components/landing/Categories.tsx`,
+    `src/components/landing/Audience.tsx`,
+    `src/components/landing/LimitsStrip.tsx`,
+    `src/components/landing/LandingFooter.tsx`,
+    `src/components/landing/LandingStyles.tsx`.
+  - Changed: `src/app/page.tsx`, `src/components/SessionHeader.tsx`
+    (palette and focus states only, same logic), `README.md`.
+- What it does
+  - The home page is now a mobile-first landing page: a code form that
+    sends a plain GET request to `/verify?code=...`, a rotating mock scan
+    result, the live counters, how it works, what the platform catches, the
+    four product categories, brand and regulator blocks, an honest limits
+    strip and a footer.
+  - The counters keep the existing brand-scoped query logic and the
+    `Suspense` boundary. They now show four numbers for everyone: brands,
+    batches, codes and scans.
+  - The demo note lists `brand@demo.test` and `regulator@demo.test` only.
+    It never shows the demo password.
+- Decisions made
+  - Bricolage Grotesque (headings), DM Sans (body) and JetBrains Mono
+    (codes) come from `next/font/google` inside `src/app/page.tsx`, so no
+    other page or the root layout changed.
+  - The mock result switches every 4.2 seconds and can also be switched by
+    hand. The automatic switch stops when the visitor prefers reduced
+    motion.
+  - The signal colours are reserved for meaning: green for genuine, red for
+    suspicious or cloned, amber for warnings. Category tiles use a neutral
+    ink ramp.
+  - The session header keeps its logic and only gets the landing palette,
+    larger tap targets and visible focus rings.
+  - Every existing link is still on the page (`/verify`, `/brand`,
+    `/brand/dashboard`, `/regulator`, `/login`, `/signup`), and `/report`
+    was added for the report step and the footer.
+- What the next piece should know
+  - New landing sections belong in `src/components/landing/`. The page only
+    composes them and keeps the `Counts` query.
+  - The scan mock is labelled as an example and is not connected to the
+    verify API.
+
+### Design pass (built, not yet reviewed by the user)
+- Files created or changed
+  - Created: `DESIGN.md`, `src/components/ui/Icons.tsx`,
+    `src/components/ui/LinkRow.tsx`, `src/components/ui/ProgressBar.tsx`,
+    `src/components/ui/SectionHeading.tsx`, `src/components/ui/Stat.tsx`.
+  - Removed: `src/components/landing/LandingStyles.tsx`.
+  - Changed: `package.json`, `package-lock.json` (`@iconify/react`,
+    `@iconify-icons/solar`), `src/app/globals.css`, `src/app/layout.tsx`,
+    `src/components/SessionHeader.tsx`, `src/components/SessionLinks.tsx`,
+    `src/components/ui/Button.tsx`, `src/components/ui/Card.tsx`,
+    `src/components/ui/FormField.tsx`, `src/components/ui/PageShell.tsx`,
+    `src/components/ui/StatusBadge.tsx`, `src/components/ui/Table.tsx`,
+    `src/app/page.tsx`, `src/components/landing/Audience.tsx`,
+    `src/components/landing/Categories.tsx`, `src/components/landing/Hero.tsx`,
+    `src/components/landing/HeroVerifyForm.tsx`,
+    `src/components/landing/HowItWorks.tsx`,
+    `src/components/landing/LandingFooter.tsx`,
+    `src/components/landing/LimitsStrip.tsx`,
+    `src/components/landing/ScanResultMock.tsx`,
+    `src/components/landing/TrustStats.tsx`,
+    `src/components/landing/WhatWeCatch.tsx`, `src/app/verify/page.tsx`,
+    `src/app/verify/verify-form.tsx`, `src/app/login/page.tsx`,
+    `src/app/login/login-form.tsx`, `src/app/signup/page.tsx`,
+    `src/app/signup/signup-form.tsx`, `src/app/report/page.tsx`,
+    `src/app/report/report-form.tsx`, `src/app/brand/page.tsx`,
+    `src/app/brand/batch-form.tsx`, `src/app/brand/batches/[id]/page.tsx`,
+    `src/app/brand/batches/[id]/sheet/page.tsx`,
+    `src/app/brand/batches/[id]/sheet/print-button.tsx`,
+    `src/app/brand/dashboard/page.tsx`, `src/app/regulator/page.tsx`,
+    `src/app/demo/page.tsx`, `src/app/demo/demo-form.tsx`, `README.md`.
+- What it does
+  - Unifies the entire FakeCheck application under a calm, hairline-bordered
+    design system documented in `DESIGN.md`: warm paper background (`#F6F5F1`),
+    ink (`#141613`), muted (`#ECEAE3`), muted-text (`#6A6D66`), hairline
+    border (`#DDDAD1`), moss (`#6B8E3D`), amber (`#B7791F`), and terracotta
+    (`#B5472F`).
+  - Loads Inter (weights 200, 300, 400, 500, 600) via `next/font/google` in
+    `src/app/layout.tsx` and exposes it as `--font-sans` in Tailwind
+    `@theme inline`, removing all other font imports; product codes use the
+    system monospace stack.
+  - Restyles shared UI primitives, the dark hero & CSS-only cycling mock card,
+    `/verify` (`aria-live="polite"` verdict card), centered `/login`, `/signup`,
+    and `/report` cards, `/brand`, batch detail, `/brand/dashboard` (with
+    weight-200 numerals and 4px outcome progress bars), `/regulator` (pill
+    filters and hotspot bars), `/demo`, and `/brand/batches/[id]/sheet`
+    on-screen chrome (preserving pure white/black print styles).
+- Decisions made
+  - Icons use offline bundled `@iconify/react` + `@iconify-icons/solar`
+    Linear icons wrapped in `src/components/ui/Icons.tsx` so there are zero
+    runtime icon network requests.
+  - Wrapped `BrandContent` inside `<Suspense>` in `src/app/brand/page.tsx`
+    so `connection()` is not called outside `Suspense`.
+
 ## Roadmap
 1 Setup and database. 2 Brand side (create batch, generate codes,
 download). 3 Verify page and scan API. 4 Clone detection. 5 Dashboards
 (brand and regulator). 6 Roles, login, and report-a-fake. 7 Brand signup.
-8 Product categories.
-Then design polish, tests, and deployment.
+8 Product categories. 9 Landing page design.
+Then tests and deployment.

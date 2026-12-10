@@ -47,9 +47,13 @@ export default function SheetPage({
   searchParams,
 }: PageProps<"/brand/batches/[id]/sheet">) {
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
+    <main className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 md:py-16">
       <style>{printStyles}</style>
-      <Suspense fallback={<p className="text-sm text-zinc-600">Preparing sheet...</p>}>
+      <Suspense
+        fallback={
+          <p className="text-[15px] text-muted-text">Preparing sheet...</p>
+        }
+      >
         <QrSheet params={params} searchParams={searchParams} />
       </Suspense>
     </main>
@@ -118,30 +122,42 @@ async function QrSheet({
 
   return (
     <>
-      <div className="no-print mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="no-print mb-8 flex flex-wrap items-start justify-between gap-6 border-b border-border pb-8">
         <div>
-          <p className="text-sm text-zinc-500">
-            <Link href="/" className="hover:underline">
+          <nav
+            aria-label="Breadcrumb"
+            className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text"
+          >
+            <Link
+              href="/"
+              className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+            >
               FakeCheck
             </Link>
             {" / "}
-            <Link href="/brand" className="hover:underline">
+            <Link
+              href="/brand"
+              className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+            >
               Brand
             </Link>
             {" / "}
-            <Link href={`/brand/batches/${batch.id}`} className="hover:underline">
+            <Link
+              href={`/brand/batches/${batch.id}`}
+              className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+            >
               Batch
             </Link>
             {" / QR sheet"}
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+          </nav>
+          <h1 className="mt-3 text-3xl font-light tracking-tight text-ink sm:text-4xl">
             {batch.productName}
           </h1>
-          <p className="mt-1 text-sm text-zinc-600">
+          <p className="mt-2 text-[15px] text-muted-text">
             Page {currentPage} of {totalPages} - {total} codes -{" "}
             {CODES_PER_PAGE} per page
           </p>
-          <p className="mt-1 text-sm text-zinc-600">
+          <p className="mt-1 text-sm text-muted-text">
             {categoryLabel(batch.category)}
             {batch.expiryDate
               ? ` - expires ${formatDate(batch.expiryDate)}`
@@ -153,7 +169,7 @@ async function QrSheet({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3">
           {currentPage > 1 ? (
             <ButtonLink
               variant="secondary"
@@ -174,22 +190,24 @@ async function QrSheet({
         </div>
       </div>
 
-      <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
-        {codes.map((code, index) => (
-          <div key={code.value} className="qr-cell flex flex-col items-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={qrImages[index]}
-              alt={code.value}
-              width={96}
-              height={96}
-              className="h-auto w-full"
-            />
-            <p className="mt-0.5 text-center font-mono text-[9px] leading-tight tracking-tight">
-              {code.value}
-            </p>
-          </div>
-        ))}
+      <div className="rounded-2xl border border-border bg-[#ffffff] p-4 text-[#000000] print:rounded-none print:border-0 print:p-0">
+        <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
+          {codes.map((code, index) => (
+            <div key={code.value} className="qr-cell flex flex-col items-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={qrImages[index]}
+                alt={code.value}
+                width={96}
+                height={96}
+                className="h-auto w-full"
+              />
+              <p className="mt-0.5 text-center font-mono text-[9px] leading-tight tracking-tight text-[#000000]">
+                {code.value}
+              </p>
+            </div>
+          ))}
+        </div>
       </div>
     </>
   );

@@ -25,16 +25,25 @@ export default function DemoPage() {
       title="Demo scans"
       description="Simulate scans from different phones to see how clone detection reacts."
       breadcrumb={
-        <Link href="/" className="hover:underline">
+        <Link
+          href="/"
+          className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+        >
           FakeCheck
         </Link>
       }
     >
-      <Card>
-        <Suspense fallback={<p className="text-sm text-zinc-600">Loading codes...</p>}>
-          <DemoLoader />
-        </Suspense>
-      </Card>
+      <div className="mx-auto max-w-2xl">
+        <Card>
+          <Suspense
+            fallback={
+              <p className="text-[15px] text-muted-text">Loading codes...</p>
+            }
+          >
+            <DemoLoader />
+          </Suspense>
+        </Card>
+      </div>
     </PageShell>
   );
 }

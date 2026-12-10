@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 export type CurrentBrand = {
   id: string;
   name: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
 };
 
 /**
@@ -22,7 +23,7 @@ export async function getCurrentBrand(): Promise<CurrentBrand | null> {
 
   const brand = await prisma.brand.findUnique({
     where: { id: user.brandId },
-    select: { id: true, name: true },
+    select: { id: true, name: true, status: true },
   });
 
   return brand;

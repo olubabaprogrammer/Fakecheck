@@ -17,7 +17,19 @@ export async function createBatch(
   _previous: BatchActionState,
   formData: FormData,
 ): Promise<BatchActionState> {
-  const brand = await requireBrandUser();
+  const brandUser = await requireBrandUser();
+
+  const brand = await prisma.brand.findUnique({
+    where: { id: brandUser.brandId },
+    select: { status: true },
+  });
+
+  if (brand?.status !== "APPROVED") {
+    return {
+      errors: {},
+      message: "Your brand account is currently pending regulator verification. Batch and QR generation are restricted until approved.",
+    };
+  }
 
   const values = {
     productName: String(formData.get("productName") ?? ""),
@@ -40,7 +52,7 @@ export async function createBatch(
   const batch = await prisma.$transaction(async (tx) => {
     const created = await tx.batch.create({
       data: {
-        brandId: brand.brandId,
+        brandId: brandUser.brandId,
         productName: values.productName.trim(),
         quantity,
         producedAt: new Date(`${values.producedAt.trim()}T00:00:00.000Z`),

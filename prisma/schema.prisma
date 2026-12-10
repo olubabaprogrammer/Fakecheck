@@ -10,6 +10,12 @@ datasource db {
   provider = "postgresql"
 }
 
+enum BrandStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum CodeStatus {
   UNUSED
   CLAIMED
@@ -39,6 +45,14 @@ enum FlagSeverity {
 enum UserRole {
   BRAND
   REGULATOR
+  DISTRIBUTOR
+}
+
+enum CustodyStatus {
+  AT_FACTORY
+  IN_TRANSIT
+  DELIVERED
+  REJECTED
 }
 
 enum ReportStatus {
@@ -54,23 +68,59 @@ enum ProductCategory {
 }
 
 model Brand {
-  id        String   @id @default(cuid())
+  id           String         @id @default(cuid())
+  name         String
+  status       BrandStatus    @default(PENDING)
+  createdAt    DateTime       @default(now())
+  batches      Batch[]
+  users        User[]
+  distributors Distributor[]
+}
+
+model Distributor {
+  id        String     @id @default(cuid())
   name      String
-  createdAt DateTime @default(now())
-  batches   Batch[]
+  contact   String?
+  region    String?
+  brandId   String
+  brand     Brand      @relation(fields: [brandId], references: [id], onDelete: Cascade)
   users     User[]
+  transfers Shipment[]
+  createdAt DateTime   @default(now())
+
+  @@index([brandId])
+}
+
+model Shipment {
+  id            String        @id @default(cuid())
+  batchId       String
+  distributorId String
+  status        CustodyStatus @default(IN_TRANSIT)
+  dispatchNotes String?
+  receivedNotes String?
+  dispatchedAt  DateTime      @default(now())
+  receivedAt    DateTime?
+  batch         Batch         @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  distributor   Distributor   @relation(fields: [distributorId], references: [id], onDelete: Cascade)
+
+  @@index([batchId])
+  @@index([distributorId])
+  @@index([status])
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String
-  role         UserRole
-  brandId      String?
-  createdAt    DateTime @default(now())
-  brand        Brand?   @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  id            String       @id @default(cuid())
+  email         String       @unique
+  passwordHash  String
+  role          UserRole
+  brandId       String?
+  distributorId String?
+  createdAt     DateTime     @default(now())
+  brand         Brand?       @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  distributor   Distributor? @relation(fields: [distributorId], references: [id], onDelete: Cascade)
 
   @@index([brandId])
+  @@index([distributorId])
 }
 
 model Report {
@@ -103,6 +153,7 @@ model Batch {
   brand            Brand           @relation(fields: [brandId], references: [id], onDelete: Cascade)
   codes            Code[]
   flags            Flag[]
+  shipments        Shipment[]
 
   @@index([brandId])
   @@index([category])

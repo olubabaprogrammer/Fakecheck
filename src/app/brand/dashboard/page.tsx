@@ -7,11 +7,17 @@ import type { ProductCategory } from "@/generated/prisma/client";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { FormField } from "@/components/ui/FormField";
+import { FormField, inputClassName } from "@/components/ui/FormField";
 import { PageShell } from "@/components/ui/PageShell";
+import { ProgressBar } from "@/components/ui/ProgressBar";
+import { Stat } from "@/components/ui/Stat";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Table } from "@/components/ui/Table";
-import { categoryLabels, isProductCategory, PRODUCT_CATEGORIES } from "@/lib/categories";
+import {
+  categoryLabels,
+  isProductCategory,
+  PRODUCT_CATEGORIES,
+} from "@/lib/categories";
 import { getCurrentBrand } from "@/lib/currentBrand";
 import { formatDate } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
@@ -33,18 +39,28 @@ export default function BrandDashboardPage({
       description="What happened with your codes in the last two weeks."
       breadcrumb={
         <>
-          <Link href="/" className="hover:underline">
+          <Link
+            href="/"
+            className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+          >
             FakeCheck
           </Link>
           {" / "}
-          <Link href="/brand" className="hover:underline">
+          <Link
+            href="/brand"
+            className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+          >
             Brand
           </Link>
           {" / Dashboard"}
         </>
       }
     >
-      <Suspense fallback={<p className="text-sm text-zinc-600">Loading dashboard...</p>}>
+      <Suspense
+        fallback={
+          <p className="text-[15px] text-muted-text">Loading dashboard...</p>
+        }
+      >
         <BrandDashboard searchParams={searchParams} />
       </Suspense>
     </PageShell>
@@ -114,17 +130,33 @@ async function BrandDashboard({
   const scansPerDay = countPerDay(windowScans, startOfWindow, DAYS);
   const perBatch = await batchScanCounts(brand.id, category);
 
+  const outcomeTotals = perBatch.reduce(
+    (acc, row) => ({
+      genuine: acc.genuine + row.genuine,
+      suspicious: acc.suspicious + row.suspicious,
+      notFound: acc.notFound + row.notFound,
+    }),
+    { genuine: 0, suspicious: 0, notFound: 0 },
+  );
+  const outcomeSum =
+    outcomeTotals.genuine + outcomeTotals.suspicious + outcomeTotals.notFound;
+
   if (batches === 0) {
     return (
       <Card title="Nothing to show yet">
-        <div className="space-y-2">
-          <p className="text-sm font-medium">{brand.name} has no batches yet.</p>
-          <p className="text-sm text-zinc-600">
-            Create your first batch and the numbers, the scans per day and
-            the flags will show up here.
+        <div className="space-y-2.5">
+          <p className="text-[15px] font-medium text-ink">
+            {brand.name} has no batches yet.
           </p>
-          <p className="text-sm">
-            <Link href="/brand" className="font-medium hover:underline">
+          <p className="text-[15px] leading-relaxed text-muted-text">
+            Create your first batch and the numbers, the scans per day and the
+            flags will show up here.
+          </p>
+          <p className="pt-1 text-sm">
+            <Link
+              href="/brand"
+              className="font-medium text-ink underline decoration-border underline-offset-4 hover:decoration-moss focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+            >
               Go to the batches
             </Link>
           </p>
@@ -134,16 +166,16 @@ async function BrandDashboard({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <Card title="Filters">
         <form method="get" className="flex flex-wrap items-end gap-4">
-          <div className="w-48">
+          <div className="w-56">
             <FormField label="Category" htmlFor="category">
               <select
                 id="category"
                 name="category"
                 defaultValue={category}
-                className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm"
+                className={inputClassName}
               >
                 <option value="">All categories</option>
                 {PRODUCT_CATEGORIES.map((value) => (
@@ -158,54 +190,143 @@ async function BrandDashboard({
         </form>
       </Card>
 
-      <section className="grid gap-4 sm:grid-cols-4">
-        <Total label="Batches" value={batches} />
-        <Total label="Codes" value={codes} />
-        <Total label="Scans" value={scans} />
-        <Total label="Open flags" value={openFlags} />
+      <section className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <Stat label="Batches" value={batches} />
+        <Stat label="Codes" value={codes} />
+        <Stat label="Scans" value={scans} />
+        <Stat label="Open flags" value={openFlags} />
       </section>
+
+      <Card title="Scan outcomes">
+        <div className="grid gap-6 sm:grid-cols-3">
+          <div className="space-y-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xs font-medium uppercase tracking-[0.12em] text-moss-text">
+                GENUINE
+              </span>
+              <span className="text-2xl font-extralight tabular-nums text-ink">
+                {outcomeTotals.genuine}
+              </span>
+            </div>
+            <ProgressBar
+              value={outcomeTotals.genuine}
+              max={outcomeSum}
+              tone="moss"
+              label="Genuine scans share"
+            />
+          </div>
+          <div className="space-y-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xs font-medium uppercase tracking-[0.12em] text-amber-text">
+                SUSPICIOUS
+              </span>
+              <span className="text-2xl font-extralight tabular-nums text-ink">
+                {outcomeTotals.suspicious}
+              </span>
+            </div>
+            <ProgressBar
+              value={outcomeTotals.suspicious}
+              max={outcomeSum}
+              tone="amber"
+              label="Suspicious scans share"
+            />
+          </div>
+          <div className="space-y-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xs font-medium uppercase tracking-[0.12em] text-terracotta-text">
+                NOT FOUND
+              </span>
+              <span className="text-2xl font-extralight tabular-nums text-ink">
+                {outcomeTotals.notFound}
+              </span>
+            </div>
+            <ProgressBar
+              value={outcomeTotals.notFound}
+              max={outcomeSum}
+              tone="terracotta"
+              label="Not found scans share"
+            />
+          </div>
+        </div>
+      </Card>
 
       <Card title={`Scans per day (last ${DAYS} days)`}>
         <Table headers={["Day", "Scans"]}>
           {scansPerDay.map((entry) => (
-            <tr key={entry.day} className="border-b border-zinc-100 last:border-0">
-              <td className="px-3 py-2 tabular-nums">{entry.day}</td>
-              <td className="px-3 py-2 tabular-nums">{entry.count}</td>
+            <tr
+              key={entry.day}
+              className="motion-safe:transition-colors hover:bg-muted/40"
+            >
+              <td className="px-4 py-3 tabular-nums text-muted-text">
+                {entry.day}
+              </td>
+              <td className="px-4 py-3 tabular-nums font-medium text-ink">
+                {entry.count}
+              </td>
             </tr>
           ))}
         </Table>
       </Card>
 
       <Card title="Scans per batch">
-        <Table headers={["Batch", "Genuine", "Suspicious", "Not found"]}>
-          {perBatch.map((row) => (
-            <tr key={row.batchId} className="border-b border-zinc-100 last:border-0">
-              <td className="px-3 py-2">{row.productName}</td>
-              <td className="px-3 py-2 tabular-nums">{row.genuine}</td>
-              <td className="px-3 py-2 tabular-nums">{row.suspicious}</td>
-              <td className="px-3 py-2 tabular-nums">{row.notFound}</td>
-            </tr>
-          ))}
+        <Table headers={["Batch", "Genuine", "Suspicious", "Not found", "Share"]}>
+          {perBatch.map((row) => {
+            const total = row.genuine + row.suspicious + row.notFound;
+            return (
+              <tr
+                key={row.batchId}
+                className="motion-safe:transition-colors hover:bg-muted/40"
+              >
+                <td className="px-4 py-3.5 font-medium text-ink">
+                  {row.productName}
+                </td>
+                <td className="px-4 py-3.5 tabular-nums text-moss-text">
+                  {row.genuine}
+                </td>
+                <td className="px-4 py-3.5 tabular-nums text-amber-text">
+                  {row.suspicious}
+                </td>
+                <td className="px-4 py-3.5 tabular-nums text-terracotta-text">
+                  {row.notFound}
+                </td>
+                <td className="w-40 px-4 py-3.5">
+                  <ProgressBar
+                    value={row.genuine}
+                    max={total}
+                    tone="moss"
+                    label={`${row.productName} genuine share`}
+                  />
+                </td>
+              </tr>
+            );
+          })}
         </Table>
       </Card>
 
       <Card title="Open flags">
         <Table headers={["Batch", "Code", "Type", "Severity", "Time", "Details", ""]}>
           {flags.map((flag) => (
-            <tr key={flag.id} className="border-b border-zinc-100 last:border-0">
-              <td className="px-3 py-2">{flag.batch?.productName ?? "-"}</td>
-              <td className="px-3 py-2 font-mono">{flag.code?.value ?? "-"}</td>
-              <td className="px-3 py-2">
+            <tr
+              key={flag.id}
+              className="motion-safe:transition-colors hover:bg-muted/40"
+            >
+              <td className="px-4 py-3.5 font-medium text-ink">
+                {flag.batch?.productName ?? "-"}
+              </td>
+              <td className="px-4 py-3.5 font-mono text-sm tracking-[0.06em] text-ink">
+                {flag.code?.value ?? "-"}
+              </td>
+              <td className="px-4 py-3.5">
                 <StatusBadge value={flag.type} />
               </td>
-              <td className="px-3 py-2">
+              <td className="px-4 py-3.5">
                 <StatusBadge value={flag.severity} />
               </td>
-              <td className="px-3 py-2 tabular-nums">
+              <td className="px-4 py-3.5 tabular-nums text-muted-text">
                 {formatDate(flag.createdAt)}
               </td>
-              <td className="px-3 py-2 text-zinc-600">{flag.details}</td>
-              <td className="px-3 py-2">
+              <td className="px-4 py-3.5 text-muted-text">{flag.details}</td>
+              <td className="px-4 py-3.5">
                 <form action={markFlagResolved}>
                   <input type="hidden" name="flagId" value={flag.id} />
                   <Button type="submit" variant="secondary">
@@ -217,15 +338,6 @@ async function BrandDashboard({
           ))}
         </Table>
       </Card>
-    </div>
-  );
-}
-
-function Total({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-lg border border-zinc-200 bg-white px-4 py-3 text-center">
-      <p className="text-2xl font-semibold tabular-nums">{value}</p>
-      <p className="mt-1 text-xs uppercase tracking-wide text-zinc-500">{label}</p>
     </div>
   );
 }

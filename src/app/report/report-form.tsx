@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 
 import { submitReport } from "@/app/report/actions";
 import { Button } from "@/components/ui/Button";
-import { FormField } from "@/components/ui/FormField";
+import { FormField, inputClassName } from "@/components/ui/FormField";
 import { categoryLabels, PRODUCT_CATEGORIES } from "@/lib/categories";
 import { NIGERIA_REGIONS } from "@/lib/regions";
 import {
@@ -16,9 +16,6 @@ import {
 } from "@/lib/report";
 
 const initialState: ReportActionState = { errors: {} };
-
-const inputClass =
-  "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10";
 
 export function ReportForm({
   initialCode,
@@ -58,7 +55,7 @@ export function ReportForm({
     clientErrors[field] ?? state.errors[field];
 
   return (
-    <form action={formAction} onSubmit={handleSubmit} className="space-y-4">
+    <form action={formAction} onSubmit={handleSubmit} className="space-y-5">
       <FormField label="Product name" htmlFor="productName" error={error("productName")}>
         <input
           id="productName"
@@ -66,7 +63,7 @@ export function ReportForm({
           type="text"
           required
           maxLength={120}
-          className={inputClass}
+          className={inputClassName}
         />
       </FormField>
 
@@ -77,7 +74,7 @@ export function ReportForm({
           type="text"
           required
           maxLength={120}
-          className={inputClass}
+          className={inputClassName}
         />
       </FormField>
 
@@ -91,7 +88,7 @@ export function ReportForm({
           id="category"
           name="category"
           defaultValue={initialCategory}
-          className={inputClass}
+          className={inputClassName}
         >
           <option value="">I do not know</option>
           {PRODUCT_CATEGORIES.map((value) => (
@@ -108,7 +105,7 @@ export function ReportForm({
           name="region"
           required
           defaultValue={initialRegion}
-          className={inputClass}
+          className={inputClassName}
         >
           <option value="" disabled>
             Choose a state
@@ -132,7 +129,7 @@ export function ReportForm({
           required
           rows={4}
           maxLength={2000}
-          className={inputClass}
+          className={`${inputClassName} min-h-28 py-3`}
         />
       </FormField>
 
@@ -149,11 +146,11 @@ export function ReportForm({
           defaultValue={initialCode}
           autoComplete="off"
           spellCheck={false}
-          className={`${inputClass} font-mono uppercase`}
+          className={`${inputClassName} font-mono uppercase tracking-[0.12em]`}
         />
       </FormField>
 
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending} trailingArrow={!pending} className="w-full sm:w-auto">
         {pending ? "Sending..." : "Send report"}
       </Button>
     </form>

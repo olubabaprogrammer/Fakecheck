@@ -1,5 +1,4 @@
-import Link from "next/link";
-
+import { ButtonLink } from "@/components/ui/Button";
 import { getCurrentUser } from "@/lib/auth";
 
 /**
@@ -15,18 +14,12 @@ export async function SessionLinks() {
 
   return (
     <div className="flex flex-wrap justify-center gap-3">
-      <Link
-        href="/login"
-        className="rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium transition hover:bg-zinc-100"
-      >
+      <ButtonLink href="/login" variant="secondary">
         Log in
-      </Link>
-      <Link
-        href="/signup"
-        className="rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium transition hover:bg-zinc-100"
-      >
+      </ButtonLink>
+      <ButtonLink href="/signup" variant="primary" trailingArrow>
         Sign up
-      </Link>
+      </ButtonLink>
     </div>
   );
 }

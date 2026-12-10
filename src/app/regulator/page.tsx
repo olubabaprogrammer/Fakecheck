@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { FormField } from "@/components/ui/FormField";
 import { PageShell } from "@/components/ui/PageShell";
+import { ProgressBar } from "@/components/ui/ProgressBar";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Table } from "@/components/ui/Table";
 import {
@@ -25,6 +26,9 @@ export const metadata = {
 const SEVERITIES = ["LOW", "MEDIUM", "HIGH"] as const;
 const REPORTS_LIMIT = 20;
 
+const pillControlClass =
+  "w-full min-h-11 rounded-full border border-border bg-surface px-4 py-2 text-xs font-medium uppercase tracking-[0.12em] text-ink motion-safe:transition-colors focus:border-moss focus:outline-none focus:ring-2 focus:ring-moss/25";
+
 type Filters = {
   from: string;
   to: string;
@@ -40,12 +44,19 @@ export default function RegulatorPage({
       title="Regulator view"
       description="Clones and fake products reported across all brands."
       breadcrumb={
-        <Link href="/" className="hover:underline">
+        <Link
+          href="/"
+          className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+        >
           FakeCheck
         </Link>
       }
     >
-      <Suspense fallback={<p className="text-sm text-zinc-600">Loading data...</p>}>
+      <Suspense
+        fallback={
+          <p className="text-[15px] text-muted-text">Loading data...</p>
+        }
+      >
         <RegulatorData searchParams={searchParams} />
       </Suspense>
     </PageShell>
@@ -93,8 +104,15 @@ async function RegulatorData({
     ...(category ? { code: { batch: { category } } } : {}),
   };
 
-  const [flags, scans, reportCounts, reports, breakdownFlags, breakdownScans, breakdownReports] =
-    await Promise.all([
+  const [
+    flags,
+    scans,
+    reportCounts,
+    reports,
+    breakdownFlags,
+    breakdownScans,
+    breakdownReports,
+  ] = await Promise.all([
     prisma.flag.findMany({
       where: flagWhere,
       orderBy: { createdAt: "desc" },
@@ -187,6 +205,12 @@ async function RegulatorData({
   }
 
   const hotspots = buildHotspots(flags, scans, regionByCode, reportCounts);
+  const maxHotspotLoad = Math.max(
+    1,
+    ...hotspots.map(
+      (row) => row.flags + row.suspiciousScans + row.notFoundScans + row.reports,
+    ),
+  );
   const byCategory = buildCategoryBreakdown(
     breakdownFlags,
     breakdownScans,
@@ -194,16 +218,16 @@ async function RegulatorData({
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <Card title="Filters">
-        <form method="get" className="grid gap-4 sm:grid-cols-4">
+        <form method="get" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <FormField label="From" htmlFor="from">
             <input
               id="from"
               name="from"
               type="date"
               defaultValue={filters.from}
-              className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm"
+              className={pillControlClass}
             />
           </FormField>
           <FormField label="To" htmlFor="to">
@@ -212,7 +236,7 @@ async function RegulatorData({
               name="to"
               type="date"
               defaultValue={filters.to}
-              className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm"
+              className={pillControlClass}
             />
           </FormField>
           <FormField label="Category" htmlFor="category">
@@ -220,7 +244,7 @@ async function RegulatorData({
               id="category"
               name="category"
               defaultValue={filters.category}
-              className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm"
+              className={pillControlClass}
             >
               <option value="">All categories</option>
               {PRODUCT_CATEGORIES.map((value) => (
@@ -235,7 +259,7 @@ async function RegulatorData({
               id="severity"
               name="severity"
               defaultValue={filters.severity}
-              className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm"
+              className={pillControlClass}
             >
               <option value="">Any</option>
               {SEVERITIES.map((value) => (
@@ -246,7 +270,9 @@ async function RegulatorData({
             </select>
           </FormField>
           <div className="flex items-end">
-            <Button type="submit">Apply</Button>
+            <Button type="submit" className="w-full sm:w-auto">
+              Apply
+            </Button>
           </div>
         </form>
       </Card>
@@ -259,17 +285,43 @@ async function RegulatorData({
             "Suspicious scans",
             "Not found scans",
             "Reports",
+            "Activity",
           ]}
         >
-          {hotspots.map((row) => (
-            <tr key={row.region} className="border-b border-zinc-100 last:border-0">
-              <td className="px-3 py-2">{row.region}</td>
-              <td className="px-3 py-2 tabular-nums">{row.flags}</td>
-              <td className="px-3 py-2 tabular-nums">{row.suspiciousScans}</td>
-              <td className="px-3 py-2 tabular-nums">{row.notFoundScans}</td>
-              <td className="px-3 py-2 tabular-nums">{row.reports}</td>
-            </tr>
-          ))}
+          {hotspots.map((row) => {
+            const total =
+              row.flags + row.suspiciousScans + row.notFoundScans + row.reports;
+            return (
+              <tr
+                key={row.region}
+                className="motion-safe:transition-colors hover:bg-muted/40"
+              >
+                <td className="px-4 py-3.5 font-medium text-ink">
+                  {row.region}
+                </td>
+                <td className="px-4 py-3.5 tabular-nums text-ink">
+                  {row.flags}
+                </td>
+                <td className="px-4 py-3.5 tabular-nums text-amber-text">
+                  {row.suspiciousScans}
+                </td>
+                <td className="px-4 py-3.5 tabular-nums text-terracotta-text">
+                  {row.notFoundScans}
+                </td>
+                <td className="px-4 py-3.5 tabular-nums text-muted-text">
+                  {row.reports}
+                </td>
+                <td className="w-36 px-4 py-3.5">
+                  <ProgressBar
+                    value={total}
+                    max={maxHotspotLoad}
+                    tone={row.flags > 0 ? "terracotta" : "amber"}
+                    label={`${row.region} incident share`}
+                  />
+                </td>
+              </tr>
+            );
+          })}
         </Table>
       </Card>
 
@@ -284,12 +336,23 @@ async function RegulatorData({
           ]}
         >
           {byCategory.map((row) => (
-            <tr key={row.category} className="border-b border-zinc-100 last:border-0">
-              <td className="px-3 py-2">{row.label}</td>
-              <td className="px-3 py-2 tabular-nums">{row.flags}</td>
-              <td className="px-3 py-2 tabular-nums">{row.suspiciousScans}</td>
-              <td className="px-3 py-2 tabular-nums">{row.notFoundScans}</td>
-              <td className="px-3 py-2 tabular-nums">{row.reports}</td>
+            <tr
+              key={row.category}
+              className="motion-safe:transition-colors hover:bg-muted/40"
+            >
+              <td className="px-4 py-3.5 font-medium text-ink">{row.label}</td>
+              <td className="px-4 py-3.5 tabular-nums text-ink">
+                {row.flags}
+              </td>
+              <td className="px-4 py-3.5 tabular-nums text-amber-text">
+                {row.suspiciousScans}
+              </td>
+              <td className="px-4 py-3.5 tabular-nums text-terracotta-text">
+                {row.notFoundScans}
+              </td>
+              <td className="px-4 py-3.5 tabular-nums text-muted-text">
+                {row.reports}
+              </td>
             </tr>
           ))}
         </Table>
@@ -309,21 +372,32 @@ async function RegulatorData({
           ]}
         >
           {flags.map((flag) => (
-            <tr key={flag.id} className="border-b border-zinc-100 last:border-0">
-              <td className="px-3 py-2">{flag.batch?.brand.name ?? "-"}</td>
-              <td className="px-3 py-2">{flag.batch?.productName ?? "-"}</td>
-              <td className="px-3 py-2 font-mono">{flag.code?.value ?? "-"}</td>
-              <td className="px-3 py-2">
+            <tr
+              key={flag.id}
+              className="motion-safe:transition-colors hover:bg-muted/40"
+            >
+              <td className="px-4 py-3.5 font-medium text-ink">
+                {flag.batch?.brand.name ?? "-"}
+              </td>
+              <td className="px-4 py-3.5 text-ink">
+                {flag.batch?.productName ?? "-"}
+              </td>
+              <td className="px-4 py-3.5 font-mono text-sm tracking-[0.06em] text-ink">
+                {flag.code?.value ?? "-"}
+              </td>
+              <td className="px-4 py-3.5">
                 <StatusBadge value={flag.type} />
               </td>
-              <td className="px-3 py-2">
+              <td className="px-4 py-3.5">
                 <StatusBadge value={flag.severity} />
               </td>
-              <td className="px-3 py-2 tabular-nums">
+              <td className="px-4 py-3.5 tabular-nums text-muted-text">
                 {flag.createdAt.toISOString().slice(0, 10)}
               </td>
-              <td className="px-3 py-2 text-zinc-600">{flag.details}</td>
-              <td className="px-3 py-2">{flag.resolved ? "Yes" : "No"}</td>
+              <td className="px-4 py-3.5 text-muted-text">{flag.details}</td>
+              <td className="px-4 py-3.5 text-muted-text">
+                {flag.resolved ? "Yes" : "No"}
+              </td>
             </tr>
           ))}
         </Table>
@@ -331,7 +405,7 @@ async function RegulatorData({
 
       <Card title="Latest reports">
         {reports.length === 0 ? (
-          <p className="text-sm text-zinc-600">
+          <p className="text-[15px] text-muted-text">
             No reports yet. They arrive through the public report form.
           </p>
         ) : (
@@ -348,23 +422,28 @@ async function RegulatorData({
             ]}
           >
             {reports.map((report) => (
-              <tr key={report.id} className="border-b border-zinc-100 last:border-0">
-                <td className="px-3 py-2">{report.productName}</td>
-                <td className="px-3 py-2">{report.shopName}</td>
-                <td className="px-3 py-2">{report.region}</td>
-                <td className="px-3 py-2 text-zinc-600">
+              <tr
+                key={report.id}
+                className="motion-safe:transition-colors hover:bg-muted/40"
+              >
+                <td className="px-4 py-3.5 font-medium text-ink">
+                  {report.productName}
+                </td>
+                <td className="px-4 py-3.5 text-ink">{report.shopName}</td>
+                <td className="px-4 py-3.5 text-muted-text">{report.region}</td>
+                <td className="px-4 py-3.5 text-muted-text">
                   {report.description}
                 </td>
-                <td className="px-3 py-2 font-mono">
+                <td className="px-4 py-3.5 font-mono text-sm tracking-[0.06em] text-ink">
                   {report.codeEntered ?? "-"}
                 </td>
-                <td className="px-3 py-2 tabular-nums">
+                <td className="px-4 py-3.5 tabular-nums text-muted-text">
                   {report.createdAt.toISOString().slice(0, 10)}
                 </td>
-                <td className="px-3 py-2">
+                <td className="px-4 py-3.5">
                   <StatusBadge value={report.status} />
                 </td>
-                <td className="px-3 py-2">
+                <td className="px-4 py-3.5">
                   {report.status === "NEW" ? (
                     <form action={markReportReviewed}>
                       <input type="hidden" name="reportId" value={report.id} />

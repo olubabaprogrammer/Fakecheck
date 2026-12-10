@@ -6,6 +6,7 @@ import { connection } from "next/server";
 import { ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { PageShell } from "@/components/ui/PageShell";
+import { Stat } from "@/components/ui/Stat";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Table } from "@/components/ui/Table";
 import { categoryLabel } from "@/lib/categories";
@@ -25,18 +26,28 @@ export default function BatchPage({ params }: PageProps<"/brand/batches/[id]">) 
       title="Batch"
       breadcrumb={
         <>
-          <Link href="/" className="hover:underline">
+          <Link
+            href="/"
+            className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+          >
             FakeCheck
           </Link>
           {" / "}
-          <Link href="/brand" className="hover:underline">
+          <Link
+            href="/brand"
+            className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+          >
             Brand
           </Link>
           {" / Batch"}
         </>
       }
     >
-      <Suspense fallback={<p className="text-sm text-zinc-600">Loading batch...</p>}>
+      <Suspense
+        fallback={
+          <p className="text-[15px] text-muted-text">Loading batch...</p>
+        }
+      >
         <BatchDetails params={params} />
       </Suspense>
     </PageShell>
@@ -83,15 +94,17 @@ async function BatchDetails({ params }: { params: Promise<{ id: string }> }) {
   ) as Record<(typeof STATUS_ORDER)[number], number>;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-xl font-medium">{batch.productName}</h2>
-          <p className="mt-1 text-sm text-zinc-600">
+          <h2 className="text-2xl font-light tracking-tight text-ink">
+            {batch.productName}
+          </h2>
+          <p className="mt-1 text-sm text-muted-text">
             Created {formatDate(batch.createdAt)}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-3">
           <ButtonLink
             variant="secondary"
             href={`/api/batches/${batch.id}/codes.csv`}
@@ -99,20 +112,17 @@ async function BatchDetails({ params }: { params: Promise<{ id: string }> }) {
           >
             Download CSV
           </ButtonLink>
-          <ButtonLink href={`/brand/batches/${batch.id}/sheet`}>
+          <ButtonLink href={`/brand/batches/${batch.id}/sheet`} trailingArrow>
             Open QR sheet
           </ButtonLink>
         </div>
       </div>
 
-      <dl className="grid gap-4 sm:grid-cols-4">
+      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Detail label="Quantity" value={batch.quantity.toString()} />
         <Detail label="Region" value={batch.expectedRegion} />
         <Detail label="Produced" value={formatDate(batch.producedAt)} />
         <Detail label="Brand" value={brand.name} />
-      </dl>
-
-      <dl className="mt-4 grid gap-4 sm:grid-cols-4">
         <Detail label="Category" value={categoryLabel(batch.category)} />
         <Detail
           label="Expires"
@@ -124,21 +134,26 @@ async function BatchDetails({ params }: { params: Promise<{ id: string }> }) {
 
       <Card title="Codes by status">
         <div className="grid gap-4 sm:grid-cols-3">
-          <StatusCard label="Unused" value={counts.UNUSED} />
-          <StatusCard label="Claimed" value={counts.CLAIMED} />
-          <StatusCard label="Burned" value={counts.BURNED} />
+          <Stat label="Unused" value={counts.UNUSED} />
+          <Stat label="Claimed" value={counts.CLAIMED} />
+          <Stat label="Burned" value={counts.BURNED} />
         </div>
       </Card>
 
       <Card title={`First ${codes.length} of ${batch.quantity} codes`}>
         <Table headers={["Code", "Status", "First scanned"]}>
           {codes.map((code) => (
-            <tr key={code.id} className="border-b border-zinc-100 last:border-0">
-              <td className="px-3 py-2 font-mono">{code.value}</td>
-              <td className="px-3 py-2">
+            <tr
+              key={code.id}
+              className="motion-safe:transition-colors hover:bg-muted/40"
+            >
+              <td className="px-4 py-3.5 font-mono text-sm tracking-[0.06em] text-ink">
+                {code.value}
+              </td>
+              <td className="px-4 py-3.5">
                 <StatusBadge value={code.status} />
               </td>
-              <td className="px-3 py-2 tabular-nums text-zinc-600">
+              <td className="px-4 py-3.5 tabular-nums text-muted-text">
                 {code.firstScannedAt ? formatDate(code.firstScannedAt) : "-"}
               </td>
             </tr>
@@ -151,18 +166,11 @@ async function BatchDetails({ params }: { params: Promise<{ id: string }> }) {
 
 function Detail({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-zinc-200 bg-white px-4 py-3">
-      <dt className="text-xs uppercase tracking-wide text-zinc-500">{label}</dt>
-      <dd className="mt-1 text-sm font-medium">{value}</dd>
-    </div>
-  );
-}
-
-function StatusCard({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-lg border border-zinc-200 bg-white px-4 py-3 text-center">
-      <p className="text-2xl font-semibold tabular-nums">{value}</p>
-      <p className="mt-1 text-xs uppercase tracking-wide text-zinc-500">{label}</p>
+    <div className="rounded-2xl border border-border bg-surface px-5 py-4 motion-safe:transition-colors hover:border-ink/25">
+      <dt className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text">
+        {label}
+      </dt>
+      <dd className="mt-1.5 text-[15px] font-medium text-ink">{value}</dd>
     </div>
   );
 }

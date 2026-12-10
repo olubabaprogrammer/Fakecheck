@@ -4,7 +4,8 @@ import { useActionState, useState } from "react";
 
 import { signUp } from "@/app/signup/actions";
 import { Button } from "@/components/ui/Button";
-import { FormField } from "@/components/ui/FormField";
+import { FormField, inputClassName } from "@/components/ui/FormField";
+import { AlertCircleIcon } from "@/components/ui/Icons";
 import {
   hasSignupErrors,
   validateSignupInput,
@@ -14,9 +15,6 @@ import {
 } from "@/lib/signup";
 
 const initialState: SignupActionState = { errors: {}, message: null };
-
-const inputClass =
-  "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10";
 
 export function SignupForm() {
   const [state, formAction, pending] = useActionState(signUp, initialState);
@@ -43,7 +41,7 @@ export function SignupForm() {
     clientErrors[field] ?? state.errors[field];
 
   return (
-    <form action={formAction} onSubmit={handleSubmit} className="space-y-4">
+    <form action={formAction} onSubmit={handleSubmit} className="space-y-5">
       <FormField
         label="Brand name"
         htmlFor="brandName"
@@ -56,7 +54,7 @@ export function SignupForm() {
           required
           maxLength={60}
           placeholder="Demo Drinks"
-          className={inputClass}
+          className={inputClassName}
         />
       </FormField>
 
@@ -67,7 +65,7 @@ export function SignupForm() {
           type="email"
           autoComplete="email"
           required
-          className={inputClass}
+          className={inputClassName}
         />
       </FormField>
 
@@ -84,7 +82,7 @@ export function SignupForm() {
           autoComplete="new-password"
           required
           minLength={8}
-          className={inputClass}
+          className={inputClassName}
         />
       </FormField>
 
@@ -99,15 +97,18 @@ export function SignupForm() {
           type="password"
           autoComplete="new-password"
           required
-          className={inputClass}
+          className={inputClassName}
         />
       </FormField>
 
       {state.message ? (
-        <p className="text-sm text-red-600">{state.message}</p>
+        <p className="flex items-center gap-1.5 text-sm text-terracotta-text">
+          <AlertCircleIcon className="h-4 w-4 shrink-0" />
+          <span>{state.message}</span>
+        </p>
       ) : null}
 
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending} trailingArrow={!pending} className="w-full">
         {pending ? "Creating account..." : "Create brand account"}
       </Button>
     </form>

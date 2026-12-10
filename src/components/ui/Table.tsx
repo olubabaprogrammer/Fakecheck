@@ -10,22 +10,26 @@ export function Table({
   empty?: string;
 }) {
   if (!children) {
-    return <p className="text-sm text-zinc-600">{empty ?? "Nothing to show."}</p>;
+    return (
+      <p className="text-[15px] text-muted-text">
+        {empty ?? "Nothing to show."}
+      </p>
+    );
   }
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
+      <table className="w-full border-collapse text-left text-[15px]">
         <thead>
-          <tr className="border-b border-zinc-200 text-xs uppercase tracking-wide text-zinc-500">
+          <tr className="border-b border-border text-xs font-medium uppercase tracking-[0.12em] text-muted-text">
             {headers.map((header, index) => (
-              <th key={index} className="px-3 py-2 font-medium">
+              <th key={index} className="px-4 py-3 font-medium whitespace-nowrap">
                 {header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>{children}</tbody>
+        <tbody className="divide-y divide-border">{children}</tbody>
       </table>
     </div>
   );

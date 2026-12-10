@@ -16,16 +16,23 @@ export default function VerifyPage({ searchParams }: PageProps<"/verify">) {
       title="Verify a product"
       description="Enter the code printed on the pack to see if it is genuine."
       breadcrumb={
-        <Link href="/" className="hover:underline">
+        <Link
+          href="/"
+          className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+        >
           FakeCheck
         </Link>
       }
     >
-      <Card>
-        <Suspense fallback={<p className="text-sm text-zinc-600">Loading...</p>}>
-          <VerifyFormLoader searchParams={searchParams} />
-        </Suspense>
-      </Card>
+      <div className="mx-auto max-w-2xl">
+        <Card>
+          <Suspense
+            fallback={<p className="text-[15px] text-muted-text">Loading...</p>}
+          >
+            <VerifyFormLoader searchParams={searchParams} />
+          </Suspense>
+        </Card>
+      </div>
     </PageShell>
   );
 }

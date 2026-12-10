@@ -4,18 +4,16 @@ import { useActionState } from "react";
 
 import { login, type LoginState } from "@/app/login/actions";
 import { Button } from "@/components/ui/Button";
-import { FormField } from "@/components/ui/FormField";
+import { FormField, inputClassName } from "@/components/ui/FormField";
+import { AlertCircleIcon } from "@/components/ui/Icons";
 
 const initialState: LoginState = { error: null };
-
-const inputClass =
-  "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10";
 
 export function LoginForm() {
   const [state, formAction, pending] = useActionState(login, initialState);
 
   return (
-    <form action={formAction} className="space-y-4">
+    <form action={formAction} className="space-y-5">
       <FormField label="Email" htmlFor="email">
         <input
           id="email"
@@ -23,7 +21,7 @@ export function LoginForm() {
           type="email"
           autoComplete="email"
           required
-          className={inputClass}
+          className={inputClassName}
         />
       </FormField>
 
@@ -34,13 +32,18 @@ export function LoginForm() {
           type="password"
           autoComplete="current-password"
           required
-          className={inputClass}
+          className={inputClassName}
         />
       </FormField>
 
-      {state.error ? <p className="text-sm text-red-600">{state.error}</p> : null}
+      {state.error ? (
+        <p className="flex items-center gap-1.5 text-sm text-terracotta-text">
+          <AlertCircleIcon className="h-4 w-4 shrink-0" />
+          <span>{state.error}</span>
+        </p>
+      ) : null}
 
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending} trailingArrow={!pending} className="w-full">
         {pending ? "Signing in..." : "Sign in"}
       </Button>
     </form>

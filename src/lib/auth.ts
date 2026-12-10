@@ -13,6 +13,7 @@ export type AuthUser = {
   email: string;
   role: "BRAND" | "REGULATOR";
   brandId: string | null;
+  brandName?: string | null;
 };
 
 /**
@@ -33,10 +34,28 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
 
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
-    select: { id: true, email: true, role: true, brandId: true },
+    select: {
+      id: true,
+      email: true,
+      role: true,
+      brandId: true,
+      brand: {
+        select: { name: true },
+      },
+    },
   });
 
-  return user;
+  if (!user) {
+    return null;
+  }
+
+  return {
+    id: user.id,
+    email: user.email,
+    role: user.role,
+    brandId: user.brandId,
+    brandName: user.brand?.name ?? null,
+  };
 }
 
 /**

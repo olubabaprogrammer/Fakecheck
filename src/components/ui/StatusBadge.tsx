@@ -1,24 +1,57 @@
+import {
+  AlertTriangleIcon,
+  CheckCircleIcon,
+  CloseCircleIcon,
+} from "@/components/ui/Icons";
+
 const tones: Record<string, string> = {
-  GENUINE: "bg-green-100 text-green-800",
-  UNUSED: "bg-zinc-100 text-zinc-800",
-  CLAIMED: "bg-blue-100 text-blue-800",
-  BURNED: "bg-red-100 text-red-800",
-  SUSPICIOUS: "bg-amber-100 text-amber-800",
-  NOT_FOUND: "bg-zinc-100 text-zinc-700",
-  LOW: "bg-zinc-100 text-zinc-800",
-  MEDIUM: "bg-amber-100 text-amber-800",
-  HIGH: "bg-red-100 text-red-800",
-  NEW: "bg-blue-100 text-blue-800",
-  REVIEWED: "bg-zinc-100 text-zinc-800",
+  GENUINE: "bg-moss/12 text-moss-text",
+  APPROVED: "bg-moss/12 text-moss-text",
+  SUSPICIOUS: "bg-amber/12 text-amber-text",
+  PENDING: "bg-amber/12 text-amber-text",
+  MEDIUM: "bg-amber/12 text-amber-text",
+  NOT_FOUND: "bg-terracotta/12 text-terracotta-text",
+  BURNED: "bg-terracotta/12 text-terracotta-text",
+  REJECTED: "bg-terracotta/12 text-terracotta-text",
+  HIGH: "bg-terracotta/12 text-terracotta-text",
+  UNUSED: "bg-muted text-muted-text",
+  CLAIMED: "bg-muted text-ink",
+  LOW: "bg-muted text-muted-text",
+  NEW: "bg-amber/12 text-amber-text",
+  REVIEWED: "bg-muted text-muted-text",
 };
 
+function BadgeIcon({ value }: { value: string }) {
+  if (value === "GENUINE" || value === "APPROVED") {
+    return <CheckCircleIcon className="h-3.5 w-3.5 shrink-0" />;
+  }
+  if (
+    value === "SUSPICIOUS" ||
+    value === "PENDING" ||
+    value === "MEDIUM" ||
+    value === "NEW"
+  ) {
+    return <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0" />;
+  }
+  if (
+    value === "NOT_FOUND" ||
+    value === "BURNED" ||
+    value === "REJECTED" ||
+    value === "HIGH"
+  ) {
+    return <CloseCircleIcon className="h-3.5 w-3.5 shrink-0" />;
+  }
+  return null;
+}
+
 export function StatusBadge({ value }: { value: string }) {
-  const tone = tones[value] ?? "bg-zinc-100 text-zinc-800";
+  const tone = tones[value] ?? "bg-muted text-ink";
   return (
     <span
-      className={`inline-flex rounded px-2 py-0.5 text-xs font-medium ${tone}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium uppercase tracking-[0.12em] ${tone}`}
     >
-      {value}
+      <BadgeIcon value={value} />
+      <span>{value}</span>
     </span>
   );
 }

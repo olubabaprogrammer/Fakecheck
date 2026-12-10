@@ -4,7 +4,8 @@ import { useActionState, useState } from "react";
 
 import { createBatch } from "@/app/brand/actions";
 import { Button } from "@/components/ui/Button";
-import { FormField } from "@/components/ui/FormField";
+import { FormField, inputClassName } from "@/components/ui/FormField";
+import { AlertCircleIcon } from "@/components/ui/Icons";
 import {
   hasErrors,
   validateBatchInput,
@@ -16,9 +17,6 @@ import { categoryLabels, PRODUCT_CATEGORIES } from "@/lib/categories";
 import { NIGERIA_REGIONS } from "@/lib/regions";
 
 const initialState: BatchActionState = { errors: {}, message: null };
-
-const inputClass =
-  "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10";
 
 export function BatchForm() {
   const [state, formAction, pending] = useActionState(createBatch, initialState);
@@ -58,7 +56,7 @@ export function BatchForm() {
     clientErrors.manufacturerName ?? state.errors.manufacturerName;
 
   return (
-    <form action={formAction} onSubmit={handleSubmit} className="space-y-4">
+    <form action={formAction} onSubmit={handleSubmit} className="space-y-5">
       <FormField label="Product name" htmlFor="productName" error={productNameError}>
         <input
           id="productName"
@@ -67,7 +65,7 @@ export function BatchForm() {
           required
           maxLength={120}
           placeholder="Demo Water 50cl"
-          className={inputClass}
+          className={inputClassName}
         />
       </FormField>
 
@@ -83,7 +81,7 @@ export function BatchForm() {
           required
           value={category}
           onChange={(event) => setCategory(event.target.value)}
-          className={inputClass}
+          className={inputClassName}
         >
           {PRODUCT_CATEGORIES.map((value) => (
             <option key={value} value={value}>
@@ -104,7 +102,7 @@ export function BatchForm() {
           max={5000}
           step={1}
           placeholder="500"
-          className={inputClass}
+          className={inputClassName}
         />
       </FormField>
 
@@ -114,7 +112,7 @@ export function BatchForm() {
           name="producedAt"
           type="date"
           required
-          className={inputClass}
+          className={inputClassName}
         />
       </FormField>
 
@@ -128,7 +126,7 @@ export function BatchForm() {
           id="expiryDate"
           name="expiryDate"
           type="date"
-          className={inputClass}
+          className={inputClassName}
         />
       </FormField>
 
@@ -144,7 +142,7 @@ export function BatchForm() {
           type="text"
           maxLength={60}
           placeholder="NAFDAC-0000-0000"
-          className={inputClass}
+          className={inputClassName}
         />
       </FormField>
 
@@ -159,7 +157,7 @@ export function BatchForm() {
           type="text"
           maxLength={120}
           placeholder="Demo Manufacturing Ltd"
-          className={inputClass}
+          className={inputClassName}
         />
       </FormField>
 
@@ -173,7 +171,7 @@ export function BatchForm() {
           name="expectedRegion"
           required
           defaultValue=""
-          className={inputClass}
+          className={inputClassName}
         >
           <option value="" disabled>
             Choose a region
@@ -187,10 +185,13 @@ export function BatchForm() {
       </FormField>
 
       {state.message ? (
-        <p className="text-sm text-red-600">{state.message}</p>
+        <p className="flex items-center gap-1.5 text-sm text-terracotta-text">
+          <AlertCircleIcon className="h-4 w-4 shrink-0" />
+          <span>{state.message}</span>
+        </p>
       ) : null}
 
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending} trailingArrow={!pending} className="w-full">
         {pending ? "Creating batch..." : "Create batch and generate codes"}
       </Button>
     </form>
