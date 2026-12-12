@@ -15,24 +15,40 @@ const steps = [
 
 export function HowItWorks() {
   return (
-    <section aria-labelledby="how-title" className="space-y-4">
-      <p>How it works</p>
-      <h2 id="how-title">Three steps. One clear answer.</h2>
+    <section
+      aria-labelledby="how-title"
+      className="landing-section how-it-works"
+    >
+      <div className="landing-section__inner how-it-works__inner" data-reveal>
+        <div className="how-it-works__header">
+          <p className="landing-eyebrow">How it works</p>
+          <h2 id="how-title" className="landing-heading">
+            Three steps. One clear answer.
+          </h2>
+        </div>
 
-      <ol className="space-y-6">
-        {steps.map((step, index) => (
-          <li key={step.title} className="space-y-1">
-            <p>{String(index + 1).padStart(2, "0")}</p>
-            <h3>{step.title}</h3>
-            <p>{step.body}</p>
-            {index === steps.length - 1 ? (
-              <p>
-                <a href="/report">Report a fake</a>
+        <ol className="how-it-works__steps">
+          {steps.map((step, index) => (
+            <li key={step.title} className="how-it-works__step">
+              <p className="how-it-works__number">
+                {String(index + 1).padStart(2, "0")}
               </p>
-            ) : null}
-          </li>
-        ))}
-      </ol>
+              <h3 className="how-it-works__title">{step.title}</h3>
+              <p className="landing-copy how-it-works__body">{step.body}</p>
+              {index === steps.length - 1 ? (
+                <p className="how-it-works__action">
+                  <a
+                    href="/report"
+                    className="landing-button landing-button--secondary"
+                  >
+                    Report a fake
+                  </a>
+                </p>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+      </div>
     </section>
   );
 }

@@ -7,17 +7,21 @@ const footerLinks = [
 
 export function LandingFooter() {
   return (
-    <footer>
-      <div className="space-y-4">
-        <p>FakeCheck</p>
-        <p>Check a code in seconds. Know before you buy.</p>
-        <p>
-          FakeCheck does not replace a pharmacist, a regulator or your own
-          judgement.
-        </p>
+    <footer className="landing-footer">
+      <div className="landing-footer__inner" data-reveal>
+        <div className="landing-footer__brand">
+          <p className="landing-footer__wordmark">FakeCheck</p>
+          <p className="landing-footer__tagline">
+            Check a code in seconds. Know before you buy.
+          </p>
+          <p className="landing-footer__disclaimer">
+            FakeCheck does not replace a pharmacist, a regulator or your own
+            judgement.
+          </p>
+        </div>
 
-        <nav aria-label="Footer">
-          <ul className="space-y-1">
+        <nav aria-label="Footer" className="landing-footer__nav">
+          <ul className="landing-footer__links">
             {footerLinks.map((link) => (
               <li key={link.href}>
                 <a href={link.href}>{link.label}</a>

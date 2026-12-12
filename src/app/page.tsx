@@ -43,14 +43,30 @@ export default function Home() {
 
           <Categories />
 
-          <section aria-labelledby="trust-title" className="space-y-4">
-            <p>Live counts</p>
-            <h2 id="trust-title">The platform, in numbers.</h2>
-            <p>A signed-in brand sees its own counts.</p>
+          <section
+            aria-labelledby="trust-title"
+            className="landing-section live-counts"
+          >
+            <div
+              className="landing-section__inner live-counts__inner"
+              data-reveal
+            >
+              <div className="live-counts__intro">
+                <p className="landing-eyebrow">Live counts</p>
+                <h2 id="trust-title" className="landing-heading">
+                  The platform, in numbers.
+                </h2>
+                <p className="landing-copy live-counts__note">
+                  A signed-in brand sees its own counts.
+                </p>
+              </div>
 
-            <Suspense fallback={<TrustStatsSkeleton />}>
-              <Counts />
-            </Suspense>
+              <div className="live-counts__stats">
+                <Suspense fallback={<TrustStatsSkeleton />}>
+                  <Counts />
+                </Suspense>
+              </div>
+            </div>
           </section>
 
           <HowItWorks />

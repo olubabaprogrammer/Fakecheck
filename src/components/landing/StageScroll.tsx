@@ -124,6 +124,10 @@ export function StageScroll() {
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     );
+    const revealTargets = Array.from(
+      root.querySelectorAll<HTMLElement>("[data-reveal]"),
+    );
+
     const styled = [
       portrait,
       product,
@@ -144,6 +148,7 @@ export function StageScroll() {
           ? [item.path, item.dot, item.ring]
           : [],
       ),
+      ...revealTargets,
     ];
 
     let mode: Mode | null = null;
@@ -182,7 +187,9 @@ export function StageScroll() {
       let trigger: ScrollTrigger | null = null;
       let ticker: ((time: number) => void) | null = null;
       let context: ReturnType<typeof gsap.context> | null = null;
+      let revealTriggers: ScrollTrigger[] = [];
       let disposed = false;
+      const revealTweens: ReturnType<typeof gsap.to>[] = [];
 
       const layoutLeaders = () => {
         if (!leaders) return;
@@ -440,6 +447,31 @@ export function StageScroll() {
 
         trigger = created;
         apply(created.progress);
+
+        if (!reducedMotion.matches) {
+          const offscreenTargets = revealTargets.filter(
+            (element) => element.getBoundingClientRect().top >= window.innerHeight,
+          );
+
+          if (offscreenTargets.length > 0) {
+            gsap.set(offscreenTargets, { opacity: 0, y: 24 });
+            revealTriggers = ScrollTrigger.batch(offscreenTargets, {
+              start: "top 88%",
+              once: true,
+              onEnter: (batch) => {
+                revealTweens.push(
+                  gsap.to(batch, {
+                    opacity: 1,
+                    y: 0,
+                    duration: 0.8,
+                    ease: "power3.out",
+                    overwrite: true,
+                  }),
+                );
+              },
+            });
+          }
+        }
       }, root);
 
       lenis = new Lenis({
@@ -469,6 +501,11 @@ export function StageScroll() {
         disposed = true;
         trigger?.kill();
         trigger = null;
+
+        revealTriggers.forEach((revealTrigger) => revealTrigger.kill());
+        revealTriggers = [];
+        revealTweens.forEach((revealTween) => revealTween.kill());
+        revealTweens.length = 0;
 
         if (ticker) {
           gsap.ticker.remove(ticker);

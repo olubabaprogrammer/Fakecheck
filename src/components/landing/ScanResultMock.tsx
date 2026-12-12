@@ -27,23 +27,40 @@ const states = [
 
 export function ScanResultMock() {
   return (
-    <section aria-label="Sample verdict" className="space-y-4">
-      <h2>Sample verdict</h2>
-      <p>7K2M9Q4P8X</p>
+    <section
+      aria-label="Sample verdict"
+      className="landing-section scan-verdict"
+    >
+      <div
+        className="landing-section__inner scan-verdict__inner"
+        data-reveal
+      >
+        <div className="scan-verdict__header">
+          <h2 className="landing-heading scan-verdict__heading">
+            Sample verdict
+          </h2>
+          <p className="scan-verdict__sample-code">7K2M9Q4P8X</p>
+        </div>
 
-      <ul className="space-y-6">
-        {states.map((state) => (
-          <li key={state.key} className="space-y-1">
-            <p>{state.label}</p>
-            <h3>{state.title}</h3>
-            <p>{state.body}</p>
-            <p>Product code</p>
-            <p>7K2M9Q4P8X</p>
-            <p>{state.meta}</p>
-            <p>{state.note}</p>
-          </li>
-        ))}
-      </ul>
+        <ul className="scan-verdict__states">
+          {states.map((state) => (
+            <li
+              key={state.key}
+              className={`scan-verdict__state scan-verdict__state--${state.key
+                .toLowerCase()
+                .replace("_", "-")}`}
+            >
+              <p className="scan-verdict__status">{state.label}</p>
+              <h3 className="scan-verdict__title">{state.title}</h3>
+              <p className="scan-verdict__body">{state.body}</p>
+              <p className="scan-verdict__code-label">Product code</p>
+              <p className="scan-verdict__code">7K2M9Q4P8X</p>
+              <p className="scan-verdict__meta">{state.meta}</p>
+              <p className="scan-verdict__note">{state.note}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }
