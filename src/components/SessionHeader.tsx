@@ -16,7 +16,10 @@ export async function SessionHeader() {
       : "";
 
   return (
-    <header className="border-b border-border bg-background text-ink">
+    <header
+      data-site-header
+      className="border-b border-border bg-background text-ink"
+    >
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-6">
           <Link

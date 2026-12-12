@@ -18,10 +18,10 @@ export function HeroVerifyForm() {
           setCode(normalized);
         }
       }}
-      className="space-y-2"
+      className="hero-form"
     >
       <label htmlFor="hero-code">Product code</label>
-      <div>
+      <div className="hero-form__row">
         <input
           id="hero-code"
           name="code"
@@ -35,10 +35,15 @@ export function HeroVerifyForm() {
           autoCorrect="off"
           spellCheck={false}
           required
-        />{" "}
-        <button type="submit">Verify</button>
+          className="hero-form__input"
+        />
+        <button type="submit" className="hero-form__button">
+          Verify
+        </button>
       </div>
-      <p>Spaces are trimmed automatically. No account needed.</p>
+      <p className="hero-form__hint">
+        Spaces are trimmed automatically. No account needed.
+      </p>
     </form>
   );
 }

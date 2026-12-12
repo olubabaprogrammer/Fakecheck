@@ -1,3 +1,4 @@
+import { Inter_Tight } from "next/font/google";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
@@ -7,33 +8,47 @@ import { Hero } from "@/components/landing/Hero";
 import { HowItWorks } from "@/components/landing/HowItWorks";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LimitsStrip } from "@/components/landing/LimitsStrip";
+import { ScanResultMock } from "@/components/landing/ScanResultMock";
 import { TrustStats, TrustStatsSkeleton } from "@/components/landing/TrustStats";
 import { WhatWeCatch } from "@/components/landing/WhatWeCatch";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
+import "./landing.css";
+
+const interTight = Inter_Tight({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-inter-tight",
+  display: "swap",
+});
+
 export default function Home() {
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-10 px-4 py-8">
-      <main className="space-y-10">
+    <div className={`landing-root ${interTight.variable}`}>
+      <main>
         <Hero />
 
-        <Categories />
+        <div className="landing-content">
+          <ScanResultMock />
 
-        <section aria-labelledby="trust-title" className="space-y-4">
-          <p>Live counts</p>
-          <h2 id="trust-title">The platform, in numbers.</h2>
-          <p>A signed-in brand sees its own counts.</p>
+          <Categories />
 
-          <Suspense fallback={<TrustStatsSkeleton />}>
-            <Counts />
-          </Suspense>
-        </section>
+          <section aria-labelledby="trust-title" className="space-y-4">
+            <p>Live counts</p>
+            <h2 id="trust-title">The platform, in numbers.</h2>
+            <p>A signed-in brand sees its own counts.</p>
 
-        <HowItWorks />
-        <WhatWeCatch />
-        <Audience />
-        <LimitsStrip />
+            <Suspense fallback={<TrustStatsSkeleton />}>
+              <Counts />
+            </Suspense>
+          </section>
+
+          <HowItWorks />
+          <WhatWeCatch />
+          <Audience />
+          <LimitsStrip />
+        </div>
       </main>
 
       <LandingFooter />
