@@ -798,10 +798,6 @@ export function StageScroll() {
 
       const cancelIntro = () => {
         if (introCancelled) return;
-        console.log("[fc-intro] cancel", {
-          y: window.scrollY,
-          timeline: Boolean(introTimeline),
-        });
 
         introCancelled = true;
         stopIntroListeners();
@@ -819,12 +815,6 @@ export function StageScroll() {
       };
 
       const cleanupIntro = () => {
-        console.log("[fc-intro] cleanup", {
-          started: introStarted,
-          pending: document.documentElement.classList.contains("intro-pending"),
-          reduced: reducedMotion.matches,
-          height: window.innerHeight,
-        });
         introCancelled = true;
         stopIntroListeners();
 
@@ -845,15 +835,6 @@ export function StageScroll() {
 
       const startIntro = async () => {
         const html = document.documentElement;
-        console.log("[fc-intro] start check", JSON.stringify({
-          pending: html.classList.contains("intro-pending"),
-          now: Math.round(performance.now()),
-          deadline: html.dataset.introDeadline,
-          y: window.scrollY,
-          hash: window.location.hash,
-          reduced: reducedMotion.matches,
-          height: window.innerHeight,
-        }));
         if (!html.classList.contains("intro-pending")) return;
 
         if (
@@ -862,7 +843,6 @@ export function StageScroll() {
           reducedMotion.matches ||
           window.innerHeight <= HEIGHT_THRESHOLD
         ) {
-          console.log("[fc-intro] early remove");
           removeIntroPending();
           return;
         }
@@ -917,9 +897,7 @@ export function StageScroll() {
           Number(html.dataset.introDeadline) || performance.now() + 4000;
         const remaining = deadline - performance.now();
 
-        console.log("[fc-intro] gate deadline remaining", Math.round(remaining));
         if (remaining <= 0) {
-          console.log("[fc-intro] deadline expired before gate");
           stopIntroListeners();
           removeIntroPending();
           return;
@@ -942,13 +920,6 @@ export function StageScroll() {
           clearTimeout(timeoutId);
         }
 
-        console.log("[fc-intro] gate resolved", JSON.stringify({
-          ready,
-          cancelled: introCancelled,
-          pending: html.classList.contains("intro-pending"),
-          y: window.scrollY,
-          reduced: reducedMotion.matches,
-        }));
         if (introCancelled) {
           stopIntroListeners();
           clearIntroStyles();
@@ -967,7 +938,6 @@ export function StageScroll() {
         }
 
         if (!ready) {
-          console.log("[fc-intro] gate timeout");
           stopIntroListeners();
           removeIntroPending();
           clearIntroStyles();
@@ -1028,7 +998,6 @@ export function StageScroll() {
           )
           .to({ value: 0 }, { value: 1, duration: 0.25 }, 2.4);
 
-        console.log("[fc-intro] starting timeline");
         timeline.progress(0);
         introTimeline = timeline;
         introStarted = true;

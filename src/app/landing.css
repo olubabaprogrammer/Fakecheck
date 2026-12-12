@@ -1622,8 +1622,7 @@ body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"]
   font-size: 1.15rem;
 }
 
-body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header][data-compact] [data-header-part="name"],
-body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header][data-compact] [data-header-part="secondary"] {
+body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header][data-compact] [data-header-part="name"] {
   display: none;
 }
 
@@ -1652,8 +1651,7 @@ body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"]
     font-size: 1.15rem;
   }
 
-  body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header] [data-header-part="name"],
-  body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header] [data-header-part="secondary"] {
+  body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header] [data-header-part="name"] {
     display: none;
   }
 }
