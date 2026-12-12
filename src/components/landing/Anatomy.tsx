@@ -73,10 +73,16 @@ export function Anatomy() {
         {ANATOMY_PARTS.map((part) => (
           <div className="anatomy__item" data-anatomy-item={part.id} key={part.id}>
             <dt className="anatomy__term">
-              <span className="anatomy__badge">{part.number}</span>
-              <span className="anatomy__name">{part.name}</span>
+              <span className="anatomy__term-inner" data-drift-label>
+                <span className="anatomy__badge">{part.number}</span>
+                <span className="anatomy__name">{part.name}</span>
+              </span>
             </dt>
-            <dd className="anatomy__description">{part.description}</dd>
+            <dd className="anatomy__description">
+              <span className="anatomy__description-inner" data-drift-label>
+                {part.description}
+              </span>
+            </dd>
           </div>
         ))}
       </dl>

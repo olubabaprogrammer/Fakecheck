@@ -40,7 +40,10 @@ export async function SessionHeader() {
 
         {user ? (
           <div className="flex flex-wrap items-center gap-4">
-            <span className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text">
+            <span
+              data-header-part="name"
+              className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text"
+            >
               {displayName}
             </span>
             <form action={logout}>

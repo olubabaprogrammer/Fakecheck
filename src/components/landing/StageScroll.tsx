@@ -1,6 +1,8 @@
 "use client";
 
 import gsap from "gsap";
+import { CustomEase } from "gsap/CustomEase";
+import { Flip } from "gsap/Flip";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import { useEffect, useLayoutEffect } from "react";
@@ -22,6 +24,7 @@ const useIsomorphicLayoutEffect =
   typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
+const clampSigned = (value: number) => Math.min(1, Math.max(-1, value));
 const smoothstep = (value: number) => value * value * (3 - 2 * value);
 const ease = smoothstep;
 
@@ -53,7 +56,16 @@ export function StageScroll() {
     const portrait = runway?.querySelector<HTMLElement>(
       "[data-stage-portrait]",
     );
+    const portraitIntro = runway?.querySelector<HTMLElement>(
+      "[data-intro-portrait]",
+    );
+    const portraitDrift = runway?.querySelector<HTMLElement>(
+      "[data-drift-portrait]",
+    );
     const product = runway?.querySelector<HTMLElement>("[data-stage-product]");
+    const productDrift = runway?.querySelector<HTMLElement>(
+      "[data-drift-product]",
+    );
     const productImage = runway?.querySelector<HTMLElement>(
       '[data-product-image="product"]',
     );
@@ -67,6 +79,21 @@ export function StageScroll() {
     const links = runway?.querySelector<HTMLElement>(".hero__links");
     const lines = Array.from(
       runway?.querySelectorAll<HTMLElement>("[data-stage-line]") ?? [],
+    );
+    const introLines = Array.from(
+      runway?.querySelectorAll<HTMLElement>("[data-intro-line]") ?? [],
+    );
+    const introEyebrow = runway?.querySelector<HTMLElement>(
+      "[data-intro-eyebrow]",
+    );
+    const introLead = runway?.querySelector<HTMLElement>("[data-intro-lead]");
+    const introForm = runway?.querySelector<HTMLElement>("[data-intro-form]");
+    const introLinks = runway?.querySelector<HTMLElement>("[data-intro-links]");
+    const heroImage = runway?.querySelector<HTMLImageElement>(
+      ".hero__media img",
+    );
+    const driftLabels = Array.from(
+      runway?.querySelectorAll<HTMLElement>("[data-drift-label]") ?? [],
     );
     const anatomy = runway?.querySelector<HTMLElement>("[data-anatomy]");
     const intro = runway?.querySelector<HTMLElement>("[data-anatomy-intro]");
@@ -101,7 +128,10 @@ export function StageScroll() {
       !root ||
       !stage ||
       !portrait ||
+      !portraitIntro ||
+      !portraitDrift ||
       !product ||
+      !productDrift ||
       !productImage ||
       !explodedImage ||
       !content ||
@@ -110,6 +140,11 @@ export function StageScroll() {
       !form ||
       !links ||
       lines.length === 0 ||
+      introLines.length === 0 ||
+      !introEyebrow ||
+      !introLead ||
+      !introForm ||
+      !introLinks ||
       !anatomy ||
       !intro ||
       !title ||
@@ -121,16 +156,23 @@ export function StageScroll() {
       return;
     }
 
+    gsap.registerPlugin(ScrollTrigger, Flip, CustomEase);
+    CustomEase.create("reveal", ".19,1,.22,1");
+
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     );
+    const hoverMedia = window.matchMedia("(hover: hover) and (pointer: fine)");
     const revealTargets = Array.from(
       root.querySelectorAll<HTMLElement>("[data-reveal]"),
     );
 
     const styled = [
       portrait,
+      portraitIntro,
+      portraitDrift,
       product,
+      productDrift,
       productImage,
       explodedImage,
       content,
@@ -139,6 +181,12 @@ export function StageScroll() {
       form,
       links,
       ...lines,
+      ...introLines,
+      introEyebrow,
+      introLead,
+      introForm,
+      introLinks,
+      ...driftLabels,
       intro,
       title,
       ...titleLines,
@@ -171,7 +219,6 @@ export function StageScroll() {
     };
 
     const build = () => {
-      gsap.registerPlugin(ScrollTrigger);
       ScrollTrigger.config({ ignoreMobileResize: true });
       root.classList.add("stage-active");
 
@@ -191,6 +238,10 @@ export function StageScroll() {
       let disposed = false;
       const revealTweens: ReturnType<typeof gsap.to>[] = [];
 
+      let driftX = 0;
+      let driftY = 0;
+      let driftScale = 1;
+
       const layoutLeaders = () => {
         if (!leaders) return;
 
@@ -199,18 +250,25 @@ export function StageScroll() {
         const stageHeight = stage.offsetHeight;
         const svgOffset = offsetWithin(anatomy, stage);
         const stageRect = stage.getBoundingClientRect();
-        const header = document.querySelector<HTMLElement>(
+        const activeHeader = document.querySelector<HTMLElement>(
           "[data-site-header]",
         );
-        const minTop = header
+        const minTop = activeHeader
           ? Math.max(
               LABEL_EDGE_GAP,
-              header.getBoundingClientRect().bottom -
+              activeHeader.getBoundingClientRect().bottom -
                 stageRect.top +
                 LABEL_HEADER_GAP,
             )
           : LABEL_EDGE_GAP;
         const imageOffset = offsetWithin(explodedImage, stage);
+        const driftOffset = offsetWithin(productDrift, stage);
+        const driftCenterX =
+          driftOffset.x + productDrift.offsetWidth / 2 - svgOffset.x;
+        const driftCenterY =
+          driftOffset.y + productDrift.offsetHeight / 2 - svgOffset.y;
+        const driftTranslateX = driftX * 13;
+        const driftTranslateY = driftY * 9;
         const imageWidth = explodedImage.offsetWidth;
         const imageHeight = explodedImage.offsetHeight;
         const imageScale = Math.min(
@@ -261,10 +319,18 @@ export function StageScroll() {
           const labelY = item.element.offsetTop;
           const labelWidth = item.element.offsetWidth;
           const labelHeight = item.element.offsetHeight;
-          const anchorX =
+          const baseAnchorX =
             imageX - svgOffset.x + part.anchor.x * renderedWidth;
-          const anchorY =
+          const baseAnchorY =
             imageY - svgOffset.y + part.anchor.y * renderedHeight;
+          const anchorX =
+            driftCenterX +
+            driftTranslateX +
+            driftScale * (baseAnchorX - driftCenterX);
+          const anchorY =
+            driftCenterY +
+            driftTranslateY +
+            driftScale * (baseAnchorY - driftCenterY);
 
           let startX = labelX;
           let startY = labelY;
@@ -430,6 +496,551 @@ export function StageScroll() {
         });
       };
 
+      let activeHeader: HTMLElement | null = null;
+      let headerTargets: HTMLElement[] = [];
+      let headerFlip: ReturnType<typeof Flip.from> | null = null;
+      let headerTarget: boolean | null = null;
+      let headerStarted = false;
+      let headerObserver: MutationObserver | null = null;
+
+      const clearHeaderTransforms = () => {
+        if (headerTargets.length > 0) {
+          gsap.set(headerTargets, { clearProps: "transform" });
+        }
+      };
+
+      const setHeaderCompact = (compact: boolean, animate: boolean) => {
+        if (!activeHeader) return;
+
+        const current = activeHeader.hasAttribute("data-compact");
+        if (current === compact) {
+          headerTarget = null;
+          return;
+        }
+
+        headerTarget = compact;
+
+        if (!animate) {
+          headerFlip?.kill();
+          headerFlip = null;
+          clearHeaderTransforms();
+          if (compact) {
+            activeHeader.setAttribute("data-compact", "");
+          } else {
+            activeHeader.removeAttribute("data-compact");
+          }
+          headerTarget = null;
+          return;
+        }
+
+        if (headerFlip?.isActive()) return;
+
+        const state = Flip.getState(headerTargets);
+        const header = activeHeader;
+
+        if (compact) {
+          header.setAttribute("data-compact", "");
+        } else {
+          header.removeAttribute("data-compact");
+        }
+
+        headerTarget = null;
+        headerFlip = Flip.from(state, {
+          duration: 0.6,
+          ease: "power3.inOut",
+          onComplete: () => {
+            clearHeaderTransforms();
+            headerFlip = null;
+            const next = headerTarget;
+            headerTarget = null;
+
+            if (next !== null && next !== header.hasAttribute("data-compact")) {
+              setHeaderCompact(next, true);
+            }
+          },
+        });
+      };
+
+      const syncHeader = (animate: boolean) => {
+        if (!activeHeader) return;
+
+        const compact =
+          window.innerWidth <= 700 ||
+          window.scrollY > window.innerHeight * 0.04;
+
+        setHeaderCompact(compact, animate && window.innerWidth > 700);
+      };
+
+      const handleHeaderScroll = () => {
+        syncHeader(headerStarted);
+      };
+
+      const handleHeaderResize = () => {
+        syncHeader(false);
+      };
+
+      const detachHeader = () => {
+        window.removeEventListener("scroll", handleHeaderScroll);
+        window.removeEventListener("resize", handleHeaderResize);
+        headerFlip?.kill();
+        headerFlip = null;
+        headerTarget = null;
+
+        if (activeHeader) {
+          clearHeaderTransforms();
+          activeHeader.removeAttribute("data-compact");
+        }
+
+        activeHeader = null;
+        headerTargets = [];
+        headerStarted = false;
+      };
+
+      const attachHeader = (element: HTMLElement) => {
+        if (activeHeader === element) return;
+
+        detachHeader();
+        activeHeader = element;
+        headerTargets = [element, ...Array.from(element.querySelectorAll<HTMLElement>("*"))];
+        syncHeader(false);
+        headerStarted = true;
+        window.addEventListener("scroll", handleHeaderScroll, { passive: true });
+        window.addEventListener("resize", handleHeaderResize);
+      };
+
+      const findHeader = () => {
+        const element = document.querySelector<HTMLElement>(
+          "[data-site-header]",
+        );
+
+        if (!element) return;
+
+        attachHeader(element);
+        headerObserver?.disconnect();
+        headerObserver = null;
+      };
+
+      findHeader();
+
+      if (!activeHeader && typeof MutationObserver !== "undefined") {
+        headerObserver = new MutationObserver(() => {
+          if (!activeHeader) {
+            findHeader();
+          }
+        });
+        headerObserver.observe(document.body, {
+          childList: true,
+          subtree: true,
+        });
+      }
+
+      let pointerTargetX = 0;
+      let pointerTargetY = 0;
+      let pointerX = 0;
+      let pointerY = 0;
+      let driftRendered = false;
+      let lastTickerTime: number | null = null;
+
+      const applyPointerDrift = (x: number, y: number, scale: number) => {
+        const active = Math.abs(x) > 0.0005 || Math.abs(y) > 0.0005;
+
+        if (active) {
+          if (productDrift) {
+            productDrift.style.transform = `translate3d(${13 * x}px, ${
+              9 * y
+            }px, 0) scale(${scale})`;
+          }
+
+          if (portraitDrift) {
+            portraitDrift.style.transform = `translate3d(${8 * x}px, ${
+              5 * y
+            }px, 0)`;
+          }
+
+          driftLabels.forEach((element) => {
+            element.style.transform = `translate3d(${-3 * x}px, ${
+              -2 * y
+            }px, 0)`;
+          });
+
+          driftRendered = true;
+        } else if (driftRendered) {
+          if (productDrift) {
+            productDrift.style.removeProperty("transform");
+          }
+
+          if (portraitDrift) {
+            portraitDrift.style.removeProperty("transform");
+          }
+
+          driftLabels.forEach((element) => {
+            element.style.removeProperty("transform");
+          });
+
+          driftRendered = false;
+        }
+
+        driftX = x;
+        driftY = y;
+        driftScale = scale;
+
+        return active;
+      };
+
+      const resetPointerTarget = () => {
+        pointerTargetX = 0;
+        pointerTargetY = 0;
+      };
+
+      const handlePointerMove = (event: PointerEvent) => {
+        if (!isLeaderLayout()) return;
+
+        pointerTargetX = clampSigned(
+          (event.clientX / window.innerWidth) * 2 - 1,
+        );
+        pointerTargetY = clampSigned(
+          (event.clientY / window.innerHeight) * 2 - 1,
+        );
+      };
+
+      const handlePointerOut = (event: PointerEvent) => {
+        if (!event.relatedTarget) {
+          resetPointerTarget();
+        }
+      };
+
+      const handlePointerBlur = () => {
+        resetPointerTarget();
+      };
+
+      const driftPointerEnabled = hoverMedia.matches;
+
+      if (driftPointerEnabled) {
+        window.addEventListener("pointermove", handlePointerMove, {
+          passive: true,
+        });
+        window.addEventListener("pointerout", handlePointerOut, {
+          passive: true,
+        });
+        window.addEventListener("blur", handlePointerBlur);
+      }
+
+      const updateDrift = (time: number) => {
+        const delta = lastTickerTime === null ? 0 : Math.max(0, time - lastTickerTime);
+        lastTickerTime = time;
+
+        if (!hoverMedia.matches || !isLeaderLayout()) {
+          const wasRendered = driftRendered;
+          pointerX = 0;
+          pointerY = 0;
+          pointerTargetX = 0;
+          pointerTargetY = 0;
+          applyPointerDrift(0, 0, 1);
+
+          if (wasRendered) {
+            layoutLeaders();
+          }
+
+          return;
+        }
+
+        const damping = 1 - Math.exp(-delta / 0.32);
+        pointerX += (pointerTargetX - pointerX) * damping;
+        pointerY += (pointerTargetY - pointerY) * damping;
+
+        if (Math.abs(pointerX) < 0.0005) pointerX = 0;
+        if (Math.abs(pointerY) < 0.0005) pointerY = 0;
+
+        const scale =
+          1 + 0.02 * Math.min(1, Math.hypot(pointerX, pointerY));
+        const wasRendered = driftRendered;
+        const active = applyPointerDrift(pointerX, pointerY, scale);
+
+        if (active || wasRendered) {
+          layoutLeaders();
+        }
+      };
+
+      let introTimeline: ReturnType<typeof gsap.timeline> | null = null;
+      let introRemoveListeners: (() => void) | null = null;
+      let introCancelled = false;
+      let introStarted = false;
+      const introTargets = [
+        portraitIntro,
+        ...introLines,
+        introEyebrow,
+        introLead,
+        introForm,
+        introLinks,
+      ];
+
+      const clearIntroStyles = () => {
+        gsap.set(introTargets, {
+          clearProps: "opacity,transform,filter,clipPath",
+        });
+      };
+
+      const removeIntroPending = () => {
+        document.documentElement.classList.remove("intro-pending");
+      };
+
+      const stopIntroListeners = () => {
+        introRemoveListeners?.();
+        introRemoveListeners = null;
+      };
+
+      const completeIntro = () => {
+        stopIntroListeners();
+        removeIntroPending();
+        clearIntroStyles();
+        introTimeline = null;
+      };
+
+      const cancelIntro = () => {
+        if (introCancelled) return;
+        console.log("[fc-intro] cancel", {
+          y: window.scrollY,
+          timeline: Boolean(introTimeline),
+        });
+
+        introCancelled = true;
+        stopIntroListeners();
+        removeIntroPending();
+
+        const timeline = introTimeline;
+        introTimeline = null;
+
+        if (timeline) {
+          timeline.progress(1);
+          timeline.kill();
+        } else {
+          clearIntroStyles();
+        }
+      };
+
+      const cleanupIntro = () => {
+        console.log("[fc-intro] cleanup", {
+          started: introStarted,
+          pending: document.documentElement.classList.contains("intro-pending"),
+          reduced: reducedMotion.matches,
+          height: window.innerHeight,
+        });
+        introCancelled = true;
+        stopIntroListeners();
+
+        const timeline = introTimeline;
+        introTimeline = null;
+        timeline?.kill();
+
+        if (
+          introStarted ||
+          reducedMotion.matches ||
+          window.innerHeight <= HEIGHT_THRESHOLD
+        ) {
+          removeIntroPending();
+        }
+
+        clearIntroStyles();
+      };
+
+      const startIntro = async () => {
+        const html = document.documentElement;
+        console.log("[fc-intro] start check", JSON.stringify({
+          pending: html.classList.contains("intro-pending"),
+          now: Math.round(performance.now()),
+          deadline: html.dataset.introDeadline,
+          y: window.scrollY,
+          hash: window.location.hash,
+          reduced: reducedMotion.matches,
+          height: window.innerHeight,
+        }));
+        if (!html.classList.contains("intro-pending")) return;
+
+        if (
+          window.scrollY !== 0 ||
+          window.location.hash ||
+          reducedMotion.matches ||
+          window.innerHeight <= HEIGHT_THRESHOLD
+        ) {
+          console.log("[fc-intro] early remove");
+          removeIntroPending();
+          return;
+        }
+
+        introCancelled = false;
+
+        const scrollKeys = new Set([
+          "ArrowDown",
+          "ArrowUp",
+          "PageDown",
+          "PageUp",
+          "Home",
+          "End",
+          " ",
+        ]);
+
+        const onKeyDown = (event: KeyboardEvent) => {
+          if (!scrollKeys.has(event.key)) return;
+
+          const target = event.target;
+          if (
+            target instanceof HTMLElement &&
+            target.closest("input, textarea, select, [contenteditable='true']")
+          ) {
+            return;
+          }
+
+          cancelIntro();
+        };
+
+        const onScroll = () => {
+          if (window.scrollY !== 0) {
+            cancelIntro();
+          }
+        };
+        const onWheel = () => cancelIntro();
+        const onTouch = () => cancelIntro();
+
+        window.addEventListener("keydown", onKeyDown);
+        window.addEventListener("scroll", onScroll, { passive: true });
+        window.addEventListener("wheel", onWheel, { passive: true });
+        window.addEventListener("touchstart", onTouch, { passive: true });
+
+        introRemoveListeners = () => {
+          window.removeEventListener("keydown", onKeyDown);
+          window.removeEventListener("scroll", onScroll);
+          window.removeEventListener("wheel", onWheel);
+          window.removeEventListener("touchstart", onTouch);
+        };
+
+        const deadline =
+          Number(html.dataset.introDeadline) || performance.now() + 4000;
+        const remaining = deadline - performance.now();
+
+        console.log("[fc-intro] gate deadline remaining", Math.round(remaining));
+        if (remaining <= 0) {
+          console.log("[fc-intro] deadline expired before gate");
+          stopIntroListeners();
+          removeIntroPending();
+          return;
+        }
+
+        let timeoutId: ReturnType<typeof setTimeout> | null = null;
+        const timeout = new Promise<boolean>((resolve) => {
+          timeoutId = setTimeout(() => resolve(false), remaining);
+        });
+        const fontsReady = document.fonts?.ready ?? Promise.resolve();
+        const imageReady = heroImage?.decode
+          ? heroImage.decode().catch(() => undefined)
+          : Promise.resolve();
+        const ready = await Promise.race([
+          Promise.all([fontsReady, imageReady]).then(() => true),
+          timeout,
+        ]);
+
+        if (timeoutId) {
+          clearTimeout(timeoutId);
+        }
+
+        console.log("[fc-intro] gate resolved", JSON.stringify({
+          ready,
+          cancelled: introCancelled,
+          pending: html.classList.contains("intro-pending"),
+          y: window.scrollY,
+          reduced: reducedMotion.matches,
+        }));
+        if (introCancelled) {
+          stopIntroListeners();
+          clearIntroStyles();
+          return;
+        }
+
+        if (
+          !html.classList.contains("intro-pending") ||
+          window.scrollY !== 0 ||
+          reducedMotion.matches
+        ) {
+          stopIntroListeners();
+          removeIntroPending();
+          clearIntroStyles();
+          return;
+        }
+
+        if (!ready) {
+          console.log("[fc-intro] gate timeout");
+          stopIntroListeners();
+          removeIntroPending();
+          clearIntroStyles();
+          return;
+        }
+
+        const timeline = gsap.timeline({
+          defaults: { ease: "reveal" },
+          onComplete: completeIntro,
+        });
+
+        timeline
+          .fromTo(
+            portraitIntro,
+            {
+              clipPath: "inset(44% 0 44% 0)",
+              opacity: 0.35,
+            },
+            {
+              clipPath: "inset(0% 0 0% 0)",
+              opacity: 1,
+              duration: 2.2,
+            },
+            0,
+          )
+          .fromTo(
+            introLines,
+            {
+              yPercent: 115,
+              filter: "blur(12px)",
+              opacity: 0.15,
+            },
+            {
+              yPercent: 0,
+              filter: "blur(0px)",
+              opacity: 1,
+              duration: 2,
+              stagger: 0.12,
+            },
+            0.3,
+          )
+          .fromTo(
+            introLead,
+            { y: 14, opacity: 0.2 },
+            { y: 0, opacity: 1, duration: 1.1 },
+            1.05,
+          )
+          .fromTo(
+            [introEyebrow, introForm, introLinks],
+            { y: 10, opacity: 0 },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.65,
+              stagger: 0.05,
+            },
+            1.65,
+          )
+          .to({ value: 0 }, { value: 1, duration: 0.25 }, 2.4);
+
+        console.log("[fc-intro] starting timeline");
+        timeline.progress(0);
+        introTimeline = timeline;
+        introStarted = true;
+
+        try {
+          sessionStorage.setItem("fc-intro-seen", "1");
+        } catch {}
+
+        html.classList.remove("intro-pending");
+        timeline.play(0);
+      };
+
       layoutLeaders();
 
       context = gsap.context(() => {
@@ -484,12 +1095,14 @@ export function StageScroll() {
 
       lenis.on("scroll", ScrollTrigger.update);
       ticker = (time: number) => {
+        updateDrift(time);
         lenis?.raf(time * 1000);
       };
       gsap.ticker.add(ticker);
       gsap.ticker.lagSmoothing(0);
 
       ScrollTrigger.refresh();
+      void startIntro();
 
       document.fonts?.ready.then(() => {
         if (disposed) return;
@@ -506,6 +1119,20 @@ export function StageScroll() {
         revealTriggers = [];
         revealTweens.forEach((revealTween) => revealTween.kill());
         revealTweens.length = 0;
+
+        cleanupIntro();
+
+        headerObserver?.disconnect();
+        headerObserver = null;
+        detachHeader();
+
+        if (driftPointerEnabled) {
+          window.removeEventListener("pointermove", handlePointerMove);
+          window.removeEventListener("pointerout", handlePointerOut);
+          window.removeEventListener("blur", handlePointerBlur);
+        }
+
+        applyPointerDrift(0, 0, 1);
 
         if (ticker) {
           gsap.ticker.remove(ticker);
