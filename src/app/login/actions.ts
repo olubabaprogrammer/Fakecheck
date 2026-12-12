@@ -43,7 +43,13 @@ export async function login(
   const store = await cookies();
   store.set(SESSION_COOKIE, token, sessionCookieOptions());
 
-  redirect(user.role === "REGULATOR" ? "/regulator" : "/brand");
+  redirect(
+    user.role === "REGULATOR"
+      ? "/regulator"
+      : user.role === "BRAND"
+        ? "/brand"
+        : "/",
+  );
 }
 
 export async function logout() {

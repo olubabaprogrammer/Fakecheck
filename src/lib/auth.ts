@@ -6,12 +6,13 @@ import {
   SESSION_COOKIE,
   verifySessionToken,
   type SessionPayload,
+  type SessionRole,
 } from "@/lib/session";
 
 export type AuthUser = {
   id: string;
   email: string;
-  role: "BRAND" | "REGULATOR";
+  role: SessionRole;
   brandId: string | null;
   brandName?: string | null;
 };

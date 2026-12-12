@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
+import {
+  SESSION_COOKIE,
+  verifySessionToken,
+  type SessionRole,
+} from "@/lib/session";
 
 const BRAND_PATHS = ["/brand", "/api/batches", "/demo"];
 const REGULATOR_PATHS = ["/regulator"];
@@ -17,8 +21,10 @@ function matches(pathname: string, prefixes: string[]): boolean {
   );
 }
 
-function homePath(role: "BRAND" | "REGULATOR"): string {
-  return role === "REGULATOR" ? "/regulator" : "/brand";
+function homePath(role: SessionRole): string {
+  if (role === "REGULATOR") return "/regulator";
+  if (role === "BRAND") return "/brand";
+  return "/";
 }
 
 /**

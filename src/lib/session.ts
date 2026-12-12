@@ -1,9 +1,13 @@
 import { SignJWT, jwtVerify } from "jose";
 
+import { UserRole } from "@/generated/prisma/enums";
+
 export const SESSION_COOKIE = "fc_session";
 export const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
 
-export type SessionRole = "BRAND" | "REGULATOR";
+export type SessionRole = (typeof UserRole)[keyof typeof UserRole];
+
+const SESSION_ROLES: readonly unknown[] = Object.values(UserRole);
 
 export type SessionPayload = {
   userId: string;
@@ -59,12 +63,12 @@ export async function verifySessionToken(
     if (
       typeof userId !== "string" ||
       typeof email !== "string" ||
-      (role !== "BRAND" && role !== "REGULATOR")
+      !SESSION_ROLES.includes(role)
     ) {
       return null;
     }
 
-    return { userId, email, role };
+    return { userId, email, role: role as SessionRole };
   } catch {
     return null;
   }
