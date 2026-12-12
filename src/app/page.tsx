@@ -2,6 +2,7 @@ import { Inter_Tight } from "next/font/google";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { Anatomy } from "@/components/landing/Anatomy";
 import { Audience } from "@/components/landing/Audience";
 import { Categories } from "@/components/landing/Categories";
 import { Hero } from "@/components/landing/Hero";
@@ -31,6 +32,7 @@ export default function Home() {
         <div className="stage-runway" data-stage-runway>
           <div className="stage" data-stage>
             <Hero />
+            <Anatomy />
           </div>
         </div>
 

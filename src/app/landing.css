@@ -391,7 +391,7 @@ body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"]
 }
 
 .landing-root.stage-active .stage-runway {
-  height: 260svh;
+  height: 420svh;
 }
 
 .landing-root.stage-active .stage {
@@ -464,9 +464,19 @@ body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"]
 }
 
 .landing-root .stage-product__image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   object-position: 50% 50%;
   filter: brightness(0.9) contrast(1.25);
+  transform-origin: 50% 50%;
+}
+
+.landing-root .stage-product__image[data-product-image="exploded"] {
+  opacity: 0;
+  visibility: hidden;
 }
 
 .landing-root .hero__portrait {
@@ -499,9 +509,19 @@ body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"]
   display: block;
 }
 
+@media (min-width: 701px) and (max-width: 1099px), (min-width: 1100px) and (max-aspect-ratio: 1399 / 1000) {
+  .landing-root .stage-product {
+    top: 14%;
+    right: 4%;
+    bottom: auto;
+    left: 4%;
+    height: 40%;
+  }
+}
+
 @media (max-width: 700px) {
   .landing-root.stage-active .stage-runway {
-    height: 230svh;
+    height: 400svh;
   }
 
   .landing-root .stage-product {
@@ -511,5 +531,297 @@ body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"]
     left: -12.5%;
     width: 125%;
     height: 50%;
+  }
+}
+
+.landing-root .anatomy {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 4.5rem 1rem 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  pointer-events: none;
+}
+
+.landing-root .anatomy__intro {
+  position: relative;
+  z-index: 2;
+}
+
+.landing-root .anatomy__kicker {
+  margin: 0;
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #aac4d8;
+}
+
+.landing-root .anatomy__heading {
+  margin: 0.5rem 0 0;
+  font-size: clamp(1.35rem, 2.1vw, 1.8rem);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  color: #e0ecf5;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.landing-root .anatomy__title {
+  display: none;
+  position: absolute;
+  left: 1rem;
+  bottom: 1rem;
+  z-index: 2;
+  margin: 0;
+  font-size: clamp(4rem, 8.3vw, 7rem);
+  font-weight: 400;
+  line-height: 0.85;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+  color: var(--l-ink);
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.landing-root .anatomy__title-line {
+  display: block;
+  overflow: clip;
+}
+
+.landing-root .anatomy__title-inner {
+  display: block;
+}
+
+.landing-root .anatomy__static-media {
+  display: block;
+  width: 100%;
+  max-width: 72rem;
+  margin: 0;
+  mix-blend-mode: screen;
+  -webkit-mask-image:
+    linear-gradient(
+      to right,
+      transparent 0%,
+      #000 12%,
+      #000 88%,
+      transparent 100%
+    ),
+    linear-gradient(
+      to bottom,
+      transparent 0%,
+      #000 12%,
+      #000 88%,
+      transparent 100%
+    );
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(
+      to right,
+      transparent 0%,
+      #000 12%,
+      #000 88%,
+      transparent 100%
+    ),
+    linear-gradient(
+      to bottom,
+      transparent 0%,
+      #000 12%,
+      #000 88%,
+      transparent 100%
+    );
+  mask-composite: intersect;
+}
+
+.landing-root .anatomy__static-media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: brightness(0.9) contrast(1.25);
+}
+
+.landing-root .anatomy__leaders {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.landing-root .anatomy__leader-path {
+  fill: none;
+  stroke: rgb(170 216 245 / 0.58);
+  stroke-width: 1;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.landing-root .anatomy__leader-ring {
+  fill: rgb(5 13 25 / 0.5);
+  stroke: rgb(172 212 240 / 0.58);
+  stroke-width: 1;
+  opacity: 0;
+}
+
+.landing-root .anatomy__leader-dot {
+  fill: #d7f0ff;
+  stroke: none;
+  opacity: 0;
+}
+
+.landing-root .anatomy__list {
+  display: grid;
+  grid-template-columns: 1fr;
+  margin: 0;
+  padding: 0;
+}
+
+.landing-root .anatomy__item {
+  padding: 0.56rem 0;
+  border-top: 1px solid rgb(174 209 237 / 0.17);
+}
+
+.landing-root .anatomy__term {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+}
+
+.landing-root .anatomy__badge {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1px solid rgb(172 212 240 / 0.48);
+  border-radius: 50%;
+  font-size: 0.55rem;
+  font-weight: 500;
+  line-height: 1;
+  color: #cce7f8;
+}
+
+.landing-root .anatomy__name {
+  font-size: clamp(0.93rem, 1.45vw, 1.17rem);
+  font-weight: 400;
+  line-height: 1.2;
+  color: #e0ecf5;
+}
+
+.landing-root .anatomy__description {
+  margin: 0.4rem 0 0 1.9rem;
+  font-size: 0.71rem;
+  line-height: 1.4;
+  color: #a8bfce;
+}
+
+.landing-root.stage-active .anatomy {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  display: block;
+}
+
+.landing-root.stage-active .anatomy__intro {
+  position: absolute;
+  left: 1rem;
+  top: 4.75rem;
+  opacity: 0;
+}
+
+.landing-root.stage-active .anatomy__title {
+  display: block;
+}
+
+.landing-root.stage-active .anatomy__static-media {
+  display: none;
+}
+
+.landing-root.stage-active .anatomy__list {
+  position: absolute;
+  left: 1rem;
+  right: 1rem;
+  bottom: 3.3rem;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr;
+  align-content: end;
+}
+
+.landing-root.stage-active .anatomy__item {
+  opacity: 0;
+}
+
+@media (min-width: 701px) {
+  .landing-root .anatomy__intro,
+  .landing-root.stage-active .anatomy__intro {
+    left: 4.5%;
+    top: 12%;
+  }
+
+  .landing-root .anatomy__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1.5rem;
+  }
+
+  .landing-root.stage-active .anatomy__list {
+    left: 4.5%;
+    right: 4.5%;
+    bottom: 4rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) and (min-aspect-ratio: 7 / 5) {
+  .landing-root.stage-active .anatomy__leaders {
+    display: block;
+  }
+
+  .landing-root.stage-active .anatomy__list {
+    position: static;
+    display: block;
+    padding: 0;
+  }
+
+  .landing-root.stage-active .anatomy__item {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: max-content;
+    max-width: 16rem;
+    padding: 0;
+    border-top: 0;
+  }
+}
+
+@media (max-width: 700px) {
+  .landing-root .anatomy__title {
+    font-size: clamp(3.5rem, 12.1vw, 5rem);
+  }
+
+  .landing-root .anatomy__name {
+    font-size: 0.95rem;
+  }
+
+  .landing-root .anatomy__description {
+    font-size: 0.7rem;
+  }
+
+  .landing-root .anatomy__list {
+    grid-template-columns: 1fr;
   }
 }

@@ -14,6 +14,16 @@ export function Hero() {
           fill
           sizes="(max-width: 700px) 125vw, 88vw"
           className="stage-product__image"
+          data-product-image="product"
+        />
+        <Image
+          src="/media/exploded.jpeg"
+          alt=""
+          fill
+          loading="eager"
+          sizes="(max-width: 700px) 125vw, 88vw"
+          className="stage-product__image"
+          data-product-image="exploded"
         />
       </div>
 
