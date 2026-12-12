@@ -425,20 +425,38 @@ body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"]
   opacity: 0;
   pointer-events: none;
   mix-blend-mode: screen;
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent 0%,
-    #000 6%,
-    #000 94%,
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0%,
-    #000 6%,
-    #000 94%,
-    transparent 100%
-  );
+  -webkit-mask-image:
+    linear-gradient(
+      to right,
+      transparent 0%,
+      #000 12%,
+      #000 88%,
+      transparent 100%
+    ),
+    linear-gradient(
+      to bottom,
+      transparent 0%,
+      #000 12%,
+      #000 88%,
+      transparent 100%
+    );
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(
+      to right,
+      transparent 0%,
+      #000 12%,
+      #000 88%,
+      transparent 100%
+    ),
+    linear-gradient(
+      to bottom,
+      transparent 0%,
+      #000 12%,
+      #000 88%,
+      transparent 100%
+    );
+  mask-composite: intersect;
 }
 
 .landing-root:not(.stage-active) .stage-product {
@@ -448,6 +466,7 @@ body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"]
 .landing-root .stage-product__image {
   object-fit: contain;
   object-position: 50% 50%;
+  filter: brightness(0.9) contrast(1.25);
 }
 
 .landing-root .hero__portrait {
