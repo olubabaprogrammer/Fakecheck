@@ -5,18 +5,33 @@ import { HeroVerifyForm } from "./HeroVerifyForm";
 export function Hero() {
   return (
     <section aria-labelledby="hero-title" className="hero">
-      <div className="hero__media">
+      <div className="stage__atmosphere" aria-hidden />
+
+      <div className="stage-product" data-stage-product aria-hidden>
         <Image
-          src="/media/hero.jpeg"
-          alt="Customer checking a medicine pack with a phone"
+          src="/media/product.jpeg"
+          alt=""
           fill
-          preload
-          sizes="100vw"
+          sizes="(max-width: 700px) 125vw, 88vw"
+          className="stage-product__image"
         />
       </div>
 
-      <div className="hero__wash" aria-hidden />
-      <div className="hero__bottom" aria-hidden />
+      <div className="hero__portrait" data-stage-portrait>
+        <div className="hero__media">
+          <Image
+            src="/media/hero.jpeg"
+            alt="Customer checking a medicine pack with a phone"
+            fill
+            preload
+            sizes="100vw"
+          />
+        </div>
+
+        <div className="hero__wash" aria-hidden />
+        <div className="hero__bottom" aria-hidden />
+      </div>
+
       <div className="hero__vignette" aria-hidden />
       <div className="hero__grain" aria-hidden />
 
@@ -24,7 +39,16 @@ export function Hero() {
         <div className="hero__title-block">
           <p className="hero__eyebrow">Buyer protection · Nigeria</p>
           <h1 id="hero-title" className="hero__title">
-            <span>Is it real?</span> <span>Check first.</span>
+            <span className="hero__line">
+              <span className="hero__line-inner" data-stage-line>
+                Is it real?
+              </span>
+            </span>{" "}
+            <span className="hero__line">
+              <span className="hero__line-inner" data-stage-line>
+                Check first.
+              </span>
+            </span>
           </h1>
         </div>
 

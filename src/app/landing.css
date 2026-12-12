@@ -373,3 +373,124 @@ body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"]
 body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header] a[href="/"]:hover {
   text-decoration: underline;
 }
+
+.landing-root {
+  --l-stage-core: #0e2032;
+  --l-stage-mid: #071323;
+  --l-stage-edge: #030810;
+}
+
+.landing-root .stage-runway {
+  position: relative;
+}
+
+.landing-root .stage {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.landing-root.stage-active .stage-runway {
+  height: 260svh;
+}
+
+.landing-root.stage-active .stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+}
+
+.landing-root.stage-active .hero {
+  height: 100%;
+  min-height: 0;
+}
+
+.landing-root .stage__atmosphere {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 55% 44%,
+    var(--l-stage-core) 0%,
+    var(--l-stage-mid) 40%,
+    var(--l-stage-edge) 82%
+  );
+}
+
+.landing-root .stage-product {
+  position: absolute;
+  inset: 12% 6% 14%;
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 6%,
+    #000 94%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 6%,
+    #000 94%,
+    transparent 100%
+  );
+}
+
+.landing-root:not(.stage-active) .stage-product {
+  display: none;
+}
+
+.landing-root .stage-product__image {
+  object-fit: contain;
+  object-position: 50% 50%;
+}
+
+.landing-root .hero__portrait {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  transform-origin: 70% 45%;
+}
+
+.landing-root .hero__vignette,
+.landing-root .hero__grain {
+  z-index: 3;
+}
+
+.landing-root .hero__content {
+  z-index: 4;
+}
+
+.landing-root .hero__title {
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.landing-root .hero__line {
+  overflow: clip;
+}
+
+.landing-root .hero__line-inner {
+  display: block;
+}
+
+@media (max-width: 700px) {
+  .landing-root.stage-active .stage-runway {
+    height: 230svh;
+  }
+
+  .landing-root .stage-product {
+    top: 16%;
+    right: auto;
+    bottom: auto;
+    left: -12.5%;
+    width: 125%;
+    height: 50%;
+  }
+}

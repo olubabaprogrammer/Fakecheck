@@ -9,6 +9,7 @@ import { HowItWorks } from "@/components/landing/HowItWorks";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LimitsStrip } from "@/components/landing/LimitsStrip";
 import { ScanResultMock } from "@/components/landing/ScanResultMock";
+import { StageScroll } from "@/components/landing/StageScroll";
 import { TrustStats, TrustStatsSkeleton } from "@/components/landing/TrustStats";
 import { WhatWeCatch } from "@/components/landing/WhatWeCatch";
 import { getCurrentUser } from "@/lib/auth";
@@ -27,7 +28,13 @@ export default function Home() {
   return (
     <div className={`landing-root ${interTight.variable}`}>
       <main>
-        <Hero />
+        <div className="stage-runway" data-stage-runway>
+          <div className="stage" data-stage>
+            <Hero />
+          </div>
+        </div>
+
+        <StageScroll />
 
         <div className="landing-content">
           <ScanResultMock />
