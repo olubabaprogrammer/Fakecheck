@@ -75,14 +75,30 @@ export function Anatomy() {
       </div>
 
       <figure className="anatomy__static-media">
-        <Image
-          alt="Exploded view of a medicine pack: outer carton, printed sleeve, QR code label, scratch panel and blister pack"
-          height={EXPLODED_SIZE.height}
-          loading="eager"
-          sizes="(max-width: 1152px) calc(100vw - 2rem), 1152px"
-          src="/media/exploded.jpeg"
-          width={EXPLODED_SIZE.width}
-        />
+        <div className="anatomy__static-frame">
+          <Image
+            alt="Exploded view of a medicine pack: outer carton, printed sleeve, QR code label, scratch panel and blister pack"
+            height={EXPLODED_SIZE.height}
+            loading="eager"
+            sizes="(max-width: 1152px) calc(100vw - 2rem), 1152px"
+            src="/media/exploded.jpeg"
+            width={EXPLODED_SIZE.width}
+          />
+          <div aria-hidden="true" className="anatomy__static-markers">
+            {ANATOMY_PARTS.map((part) => (
+              <span
+                className="anatomy__static-marker"
+                key={part.id}
+                style={{
+                  left: `${part.anchor.x * 100}%`,
+                  top: `${part.anchor.y * 100}%`,
+                }}
+              >
+                {Number(part.number)}
+              </span>
+            ))}
+          </div>
+        </div>
       </figure>
 
       <dl className="anatomy__list" data-anatomy-list>
