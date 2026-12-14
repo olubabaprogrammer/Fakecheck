@@ -53,11 +53,6 @@ export function Hero() {
 
       <div className="hero__content">
         <div className="hero__title-block">
-          <p className="hero__eyebrow">
-            <span className="hero__eyebrow-intro" data-intro-eyebrow>
-              Buyer protection · Nigeria
-            </span>
-          </p>
           <h1 id="hero-title" className="hero__title">
             <span className="hero__line">
               <span className="hero__line-inner" data-stage-line>

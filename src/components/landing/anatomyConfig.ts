@@ -17,6 +17,7 @@ export const ANATOMY_PARTS = [
     description: "The carton every unit ships in.",
     anchor: { x: 0.7924107142857143, y: 0.3968253968253968 },
     label: { x: 0.79, y: 0.3, attach: "left" },
+    tabletSide: "above",
   },
   {
     id: "sleeve",
@@ -25,6 +26,7 @@ export const ANATOMY_PARTS = [
     description: "The brand's printed band around the carton.",
     anchor: { x: 0.588, y: 0.536 },
     label: { x: 0.44, y: 0.76, attach: "top" },
+    tabletSide: "below",
   },
   {
     id: "qr",
@@ -33,6 +35,7 @@ export const ANATOMY_PARTS = [
     description: "Scan it with any phone to check the pack.",
     anchor: { x: 0.442, y: 0.357 },
     label: { x: 0.4, y: 0.12, attach: "bottom" },
+    tabletSide: "above",
   },
   {
     id: "scratch",
@@ -41,6 +44,7 @@ export const ANATOMY_PARTS = [
     description: "Hides the printed code until you scratch it.",
     anchor: { x: 0.316, y: 0.459 },
     label: { x: 0.045, y: 0.36, attach: "right" },
+    tabletSide: "below",
   },
   {
     id: "blister",
@@ -50,6 +54,7 @@ export const ANATOMY_PARTS = [
       "The product itself. A code proves scan history, not safety.",
     anchor: { x: 0.248, y: 0.628 },
     label: { x: 0.22, y: 0.76, attach: "top" },
+    tabletSide: "below",
   },
 ] as const;
 
@@ -95,6 +100,25 @@ export const LEADER_MODE = {
   minAspectRatio: 1.4,
 } as const;
 
+export const TABLET_MODE = {
+  minWidth: 701,
+} as const;
+
+export const TABLET_LABEL = {
+  rowGap: 8,
+  columnGap: 12,
+  pictureGap: 14,
+} as const;
+
+export const PHONE_MODE = {
+  maxWidth: 700,
+} as const;
+
+export const PHONE_MARKER = {
+  edgeInset: 8,
+  rise: 4,
+} as const;
+
 export const LEADER_ELBOW_RATIO = 0.4;
 export const LEADER_ELBOW_MIN = 18;
 export const LABEL_EDGE_GAP = 20;
@@ -103,3 +127,4 @@ export const LABEL_HEADER_GAP = 12;
 export type AnatomyPart = (typeof ANATOMY_PARTS)[number];
 export type AnatomyPartId = AnatomyPart["id"];
 export type LabelAttach = AnatomyPart["label"]["attach"];
+export type TabletSide = AnatomyPart["tabletSide"];

@@ -58,6 +58,22 @@ export function Anatomy() {
         ))}
       </svg>
 
+      <div
+        aria-hidden="true"
+        className="anatomy__markers"
+        data-anatomy-markers
+      >
+        {ANATOMY_PARTS.map((part) => (
+          <span
+            className="anatomy__marker"
+            data-anatomy-marker={part.id}
+            key={part.id}
+          >
+            {Number(part.number)}
+          </span>
+        ))}
+      </div>
+
       <figure className="anatomy__static-media">
         <Image
           alt="Exploded view of a medicine pack: outer carton, printed sleeve, QR code label, scratch panel and blister pack"

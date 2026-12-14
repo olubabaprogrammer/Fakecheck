@@ -10,6 +10,7 @@ import { useEffect, useLayoutEffect } from "react";
 import {
   ANATOMY_PARTS,
   ANATOMY_TIMING,
+  AnatomyPart,
   EXPLODED_SIZE,
   LABEL_EDGE_GAP,
   LABEL_HEADER_GAP,
@@ -18,6 +19,10 @@ import {
   LEADER_ELBOW_MIN,
   LEADER_ELBOW_RATIO,
   LEADER_MODE,
+  PHONE_MARKER,
+  PHONE_MODE,
+  TABLET_LABEL,
+  TABLET_MODE,
 } from "./anatomyConfig";
 
 const useIsomorphicLayoutEffect =
@@ -28,11 +33,170 @@ const clampSigned = (value: number) => Math.min(1, Math.max(-1, value));
 const smoothstep = (value: number) => value * value * (3 - 2 * value);
 const ease = smoothstep;
 
+const WIDTH_THRESHOLD = 768;
 const HEIGHT_THRESHOLD = 700;
 const RESIZE_DEBOUNCE = 200;
 const HEIGHT_REFRESH_THRESHOLD = 80;
 
 type Mode = "on" | "off";
+
+const segmentHitsRect = (
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  rx: number,
+  ry: number,
+  rw: number,
+  rh: number,
+) => {
+  const minX = rx;
+  const maxX = rx + rw;
+  const minY = ry;
+  const maxY = ry + rh;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const p = [-dx, dx, -dy, dy];
+  const q = [x1 - minX, maxX - x1, y1 - minY, maxY - y1];
+  let t0 = 0;
+  let t1 = 1;
+
+  for (let i = 0; i < 4; i++) {
+    if (p[i] === 0) {
+      if (q[i] < 0) return false;
+    } else {
+      const t = q[i] / p[i];
+
+      if (p[i] < 0) {
+        if (t > t1) return false;
+        if (t > t0) t0 = t;
+      } else {
+        if (t < t0) return false;
+        if (t < t1) t1 = t;
+      }
+    }
+  }
+
+  return true;
+};
+
+type LabelRect = { x: number; y: number; w: number; h: number };
+type PathPoint = { x: number; y: number };
+
+const polylineHitsLabels = (points: PathPoint[], rects: LabelRect[]) => {
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+
+    for (const rect of rects) {
+      if (
+        segmentHitsRect(
+          a.x,
+          a.y,
+          b.x,
+          b.y,
+          rect.x - 2,
+          rect.y - 2,
+          rect.w + 4,
+          rect.h + 4,
+        )
+      ) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+};
+
+const chooseTabletLeader = (
+  start: PathPoint,
+  anchor: PathPoint,
+  baseElbowY: number,
+  isAbove: boolean,
+  obstacles: LabelRect[],
+) => {
+  const basePath: PathPoint[] = [
+    start,
+    { x: start.x, y: baseElbowY },
+    anchor,
+  ];
+
+  if (!polylineHitsLabels(basePath, obstacles)) {
+    return basePath;
+  }
+
+  const candidates: PathPoint[][] = [];
+  const add = (points: PathPoint[]) => {
+    const elbow = points[1];
+
+    if (points.length === 3) {
+      if (
+        (Math.abs(elbow.x - start.x) < 1 && Math.abs(elbow.y - start.y) < 1) ||
+        (Math.abs(elbow.x - anchor.x) < 1 && Math.abs(elbow.y - anchor.y) < 1)
+      ) {
+        return;
+      }
+    }
+
+    candidates.push(points);
+  };
+
+  add([start, anchor]);
+
+  const direction = isAbove ? 1 : -1;
+  const distance = Math.abs(anchor.y - start.y);
+  const ys = new Set<number>([anchor.y, start.y]);
+  const xs = new Set<number>([start.x, anchor.x]);
+
+  [0.15, 0.3, 0.5, 0.7, 0.85, 1].forEach((fraction) =>
+    ys.add(start.y + direction * distance * fraction),
+  );
+  obstacles.forEach((rect) => {
+    [16, 32, 48, 64].forEach((offset) => {
+      xs.add(rect.x - offset);
+      xs.add(rect.x + rect.w + offset);
+    });
+  });
+
+  xs.forEach((x) => {
+    ys.forEach((y) => {
+      if (isAbove && y < start.y) return;
+      if (!isAbove && y > start.y) return;
+      add([start, { x, y }, anchor]);
+    });
+  });
+
+  obstacles.forEach((rect) => {
+    const y = isAbove ? rect.y + rect.h + 6 : rect.y - 6;
+    if (isAbove && y < start.y) return;
+    if (!isAbove && y > start.y) return;
+    add([start, { x: start.x, y }, anchor]);
+  });
+
+  let bestPath: PathPoint[] | null = null;
+  let bestLength = Infinity;
+
+  for (const points of candidates) {
+    if (polylineHitsLabels(points, obstacles)) continue;
+
+    let length = 0;
+
+    for (let i = 1; i < points.length; i++) {
+      length += Math.hypot(
+        points[i].x - points[i - 1].x,
+        points[i].y - points[i - 1].y,
+      );
+    }
+
+    if (length < bestLength) {
+      bestLength = length;
+      bestPath = points;
+    }
+  }
+
+  return bestPath ?? basePath;
+};
 
 const offsetWithin = (element: HTMLElement, ancestor: HTMLElement) => {
   let x = 0;
@@ -73,7 +237,6 @@ export function StageScroll() {
       '[data-product-image="exploded"]',
     );
     const content = runway?.querySelector<HTMLElement>(".hero__content");
-    const eyebrow = runway?.querySelector<HTMLElement>(".hero__eyebrow");
     const lead = runway?.querySelector<HTMLElement>(".hero__lead");
     const form = runway?.querySelector<HTMLElement>(".hero__form");
     const links = runway?.querySelector<HTMLElement>(".hero__links");
@@ -82,9 +245,6 @@ export function StageScroll() {
     );
     const introLines = Array.from(
       runway?.querySelectorAll<HTMLElement>("[data-intro-line]") ?? [],
-    );
-    const introEyebrow = runway?.querySelector<HTMLElement>(
-      "[data-intro-eyebrow]",
     );
     const introLead = runway?.querySelector<HTMLElement>("[data-intro-lead]");
     const introForm = runway?.querySelector<HTMLElement>("[data-intro-form]");
@@ -122,6 +282,12 @@ export function StageScroll() {
         `[data-leader-ring="${part.id}"]`,
       ),
     }));
+    const markerItems = ANATOMY_PARTS.map((part) => ({
+      part,
+      element: runway?.querySelector<HTMLElement>(
+        `[data-anatomy-marker="${part.id}"]`,
+      ),
+    }));
 
     if (
       !runway ||
@@ -135,13 +301,11 @@ export function StageScroll() {
       !productImage ||
       !explodedImage ||
       !content ||
-      !eyebrow ||
       !lead ||
       !form ||
       !links ||
       lines.length === 0 ||
       introLines.length === 0 ||
-      !introEyebrow ||
       !introLead ||
       !introForm ||
       !introLinks ||
@@ -151,7 +315,8 @@ export function StageScroll() {
       titleLines.length === 0 ||
       !leaders ||
       labelItems.some((item) => !item.element) ||
-      leaderParts.some((item) => !item.path || !item.dot || !item.ring)
+      leaderParts.some((item) => !item.path || !item.dot || !item.ring) ||
+      markerItems.some((item) => !item.element)
     ) {
       return;
     }
@@ -176,13 +341,11 @@ export function StageScroll() {
       productImage,
       explodedImage,
       content,
-      eyebrow,
       lead,
       form,
       links,
       ...lines,
       ...introLines,
-      introEyebrow,
       introLead,
       introForm,
       introLinks,
@@ -196,6 +359,7 @@ export function StageScroll() {
           ? [item.path, item.dot, item.ring]
           : [],
       ),
+      ...markerItems.flatMap((item) => (item.element ? [item.element] : [])),
       ...revealTargets,
     ];
 
@@ -204,9 +368,28 @@ export function StageScroll() {
     let resizeTimer: ReturnType<typeof setTimeout> | null = null;
     let lastWidth = window.innerWidth;
     let lastHeight = window.innerHeight;
-    let lastLeaderMode =
-      window.innerWidth >= LEADER_MODE.minWidth &&
-      window.innerWidth / window.innerHeight >= LEADER_MODE.minAspectRatio;
+    const getAnatomyLayout = (width: number, height: number) => {
+      if (width <= PHONE_MODE.maxWidth) {
+        return height > HEIGHT_THRESHOLD ? "phone" : "none";
+      }
+
+      if (
+        width >= LEADER_MODE.minWidth &&
+        width / height >= LEADER_MODE.minAspectRatio
+      ) {
+        return height > HEIGHT_THRESHOLD ? "desktop" : "none";
+      }
+
+      if (width >= TABLET_MODE.minWidth && height > HEIGHT_THRESHOLD) {
+        return "tablet";
+      }
+
+      return "none";
+    };
+    let lastLeaderMode = getAnatomyLayout(
+      window.innerWidth,
+      window.innerHeight,
+    );
 
     const getMode = (): Mode =>
       reducedMotion.matches || window.innerHeight <= HEIGHT_THRESHOLD
@@ -222,11 +405,12 @@ export function StageScroll() {
       ScrollTrigger.config({ ignoreMobileResize: true });
       root.classList.add("stage-active");
 
-      const isPhone = () => window.innerWidth <= 700;
-      const isLeaderLayout = () =>
+      const isPhone = () => window.innerWidth <= PHONE_MODE.maxWidth;
+      const getLayout = () =>
+        getAnatomyLayout(window.innerWidth, window.innerHeight);
+      const isDriftLayout = () =>
         window.innerWidth >= LEADER_MODE.minWidth &&
-        window.innerWidth / window.innerHeight >=
-          LEADER_MODE.minAspectRatio;
+        window.innerWidth / window.innerHeight >= LEADER_MODE.minAspectRatio;
       const getTiming = () =>
         isPhone() ? ANATOMY_TIMING.phone : ANATOMY_TIMING.desktop;
 
@@ -245,7 +429,10 @@ export function StageScroll() {
       const layoutLeaders = () => {
         if (!leaders) return;
 
-        const leaderMode = isLeaderLayout();
+        const anatomyLayout = getLayout();
+        const leaderMode =
+          anatomyLayout === "desktop" || anatomyLayout === "tablet";
+        const phoneMode = anatomyLayout === "phone";
         const stageWidth = stage.offsetWidth;
         const stageHeight = stage.offsetHeight;
         const svgOffset = offsetWithin(anatomy, stage);
@@ -279,30 +466,259 @@ export function StageScroll() {
         const renderedHeight = EXPLODED_SIZE.height * imageScale;
         const imageX = imageOffset.x + (imageWidth - renderedWidth) / 2;
         const imageY = imageOffset.y + (imageHeight - renderedHeight) / 2;
+        const getAnchor = (part: AnatomyPart) => {
+          const baseAnchorX =
+            imageX - svgOffset.x + part.anchor.x * renderedWidth;
+          const baseAnchorY =
+            imageY - svgOffset.y + part.anchor.y * renderedHeight;
 
-        labelItems.forEach(({ part, element }) => {
-          if (!element) return;
+          return {
+            x:
+              driftCenterX +
+              driftTranslateX +
+              driftScale * (baseAnchorX - driftCenterX),
+            y:
+              driftCenterY +
+              driftTranslateY +
+              driftScale * (baseAnchorY - driftCenterY),
+          };
+        };
 
-          if (!leaderMode) {
+        const tabletGeometry = new Map<
+          string,
+          { left: number; top: number; width: number; height: number }
+        >();
+
+        if (anatomyLayout === "desktop") {
+          labelItems.forEach(({ part, element }) => {
+            if (!element) return;
+
+            const width = element.offsetWidth;
+            const height = element.offsetHeight;
+            const x = Math.min(
+              stageWidth - width - LABEL_EDGE_GAP,
+              Math.max(LABEL_EDGE_GAP, part.label.x * stageWidth),
+            );
+            const y = Math.min(
+              stageHeight - height - LABEL_EDGE_GAP,
+              Math.max(minTop, part.label.y * stageHeight),
+            );
+
+            element.style.left = `${x}px`;
+            element.style.top = `${y}px`;
+          });
+        } else if (anatomyLayout === "tablet") {
+          type TabletItem = {
+            part: AnatomyPart;
+            element: HTMLElement;
+            width: number;
+            height: number;
+            anchorX: number;
+            left: number;
+            top: number;
+          };
+
+          const items: TabletItem[] = labelItems.flatMap(({ part, element }) => {
+            if (!element) return [];
+
+            return [
+              {
+                part,
+                element,
+                width: element.offsetWidth,
+                height: element.offsetHeight,
+                anchorX: getAnchor(part).x,
+                left: 0,
+                top: 0,
+              },
+            ];
+          });
+          const minX = LABEL_EDGE_GAP;
+          const maxX = stageWidth - LABEL_EDGE_GAP;
+          const resolveRow = (row: TabletItem[]) => {
+            const positions = row.map((item) => {
+              const maxLeft = Math.max(minX, maxX - item.width);
+              return Math.min(
+                maxLeft,
+                Math.max(minX, item.anchorX - item.width / 2),
+              );
+            });
+
+            for (let i = 1; i < row.length; i++) {
+              positions[i] = Math.max(
+                positions[i],
+                positions[i - 1] +
+                  row[i - 1].width +
+                  TABLET_LABEL.columnGap,
+              );
+            }
+
+            const last = row[row.length - 1];
+
+            if (last && positions[positions.length - 1] + last.width > maxX) {
+              positions[positions.length - 1] = maxX - last.width;
+
+              for (let i = row.length - 2; i >= 0; i--) {
+                positions[i] = Math.min(
+                  positions[i],
+                  positions[i + 1] -
+                    TABLET_LABEL.columnGap -
+                    row[i].width,
+                );
+              }
+            }
+
+            const fits = row.every(
+              (item, index) =>
+                positions[index] >= minX - 0.01 &&
+                positions[index] + item.width <= maxX + 0.01,
+            );
+
+            return { positions, fits };
+          };
+          const sides: Record<"above" | "below", TabletItem[]> = {
+            above: [],
+            below: [],
+          };
+
+          items.forEach((item) => sides[item.part.tabletSide].push(item));
+
+          const layoutSide = (side: "above" | "below") => {
+            const sideItems = sides[side];
+
+            if (sideItems.length === 0) return;
+
+            sideItems.sort(
+              (a, b) =>
+                a.anchorX - b.anchorX ||
+                a.part.number.localeCompare(b.part.number),
+            );
+
+            const single = resolveRow(sideItems);
+            let rows: TabletItem[][];
+            let solutions: { positions: number[]; fits: boolean }[];
+
+            if (single.fits) {
+              rows = [sideItems];
+              solutions = [single];
+            } else {
+              rows = [
+                sideItems.filter((_, index) => index % 2 === 0),
+                sideItems.filter((_, index) => index % 2 === 1),
+              ].filter((row) => row.length > 0);
+              solutions = rows.map(resolveRow);
+            }
+
+            rows.forEach((row, rowIndex) => {
+              row.forEach((item, index) => {
+                item.left = solutions[rowIndex].positions[index];
+              });
+            });
+
+            const rowHeights = rows.map((row) =>
+              Math.max(...row.map((item) => item.height)),
+            );
+            const pictureTop = imageY - svgOffset.y;
+            const pictureBottom = pictureTop + renderedHeight;
+
+            if (side === "above") {
+              let bottom = pictureTop - TABLET_LABEL.pictureGap;
+
+              rows.forEach((row, rowIndex) => {
+                const rowBottom = bottom;
+                row.forEach((item) => {
+                  item.top = rowBottom - item.height;
+                });
+                bottom =
+                  rowBottom - rowHeights[rowIndex] - TABLET_LABEL.rowGap;
+              });
+
+              const topMost = Math.min(...sideItems.map((item) => item.top));
+
+              if (topMost < minTop) {
+                const shift = minTop - topMost;
+                sideItems.forEach((item) => {
+                  item.top += shift;
+                });
+              }
+            } else {
+              let top = pictureBottom + TABLET_LABEL.pictureGap;
+
+              rows.forEach((row, rowIndex) => {
+                const rowTop = top;
+                row.forEach((item) => {
+                  item.top = rowTop;
+                });
+                top = rowTop + rowHeights[rowIndex] + TABLET_LABEL.rowGap;
+              });
+
+              const bottomMost = Math.max(
+                ...sideItems.map((item) => item.top + item.height),
+              );
+              const maxBottom = stageHeight - LABEL_EDGE_GAP;
+
+              if (bottomMost > maxBottom) {
+                const shift = bottomMost - maxBottom;
+                sideItems.forEach((item) => {
+                  item.top -= shift;
+                });
+              }
+            }
+          };
+
+          layoutSide("above");
+          layoutSide("below");
+
+          items.forEach((item) => {
+            item.element.style.left = `${item.left}px`;
+            item.element.style.top = `${item.top}px`;
+            tabletGeometry.set(item.part.id, {
+              left: item.left,
+              top: item.top,
+              width: item.width,
+              height: item.height,
+            });
+          });
+        } else {
+          labelItems.forEach(({ element }) => {
+            if (!element) return;
             element.style.removeProperty("left");
             element.style.removeProperty("top");
-            return;
-          }
+          });
+        }
 
-          const width = element.offsetWidth;
-          const height = element.offsetHeight;
-          const x = Math.min(
-            stageWidth - width - LABEL_EDGE_GAP,
-            Math.max(LABEL_EDGE_GAP, part.label.x * stageWidth),
-          );
-          const y = Math.min(
-            stageHeight - height - LABEL_EDGE_GAP,
-            Math.max(minTop, part.label.y * stageHeight),
-          );
+        if (phoneMode) {
+          markerItems.forEach(({ part, element }) => {
+            if (!element) return;
 
-          element.style.left = `${x}px`;
-          element.style.top = `${y}px`;
-        });
+            const anchor = getAnchor(part);
+            const halfWidth = (element.offsetWidth || 17.6) / 2;
+            const halfHeight = (element.offsetHeight || 17.6) / 2;
+            const centerX = Math.min(
+              stageWidth - PHONE_MARKER.edgeInset - halfWidth,
+              Math.max(
+                PHONE_MARKER.edgeInset + halfWidth,
+                anchor.x,
+              ),
+            );
+            const centerY = Math.min(
+              stageHeight - PHONE_MARKER.edgeInset - halfHeight,
+              Math.max(
+                PHONE_MARKER.edgeInset + halfHeight,
+                anchor.y,
+              ),
+            );
+
+            element.style.left = `${centerX}px`;
+            element.style.top = `${centerY}px`;
+          });
+        } else {
+          markerItems.forEach(({ element }) => {
+            if (!element) return;
+            element.style.removeProperty("left");
+            element.style.removeProperty("top");
+          });
+        }
 
         leaderParts.forEach(({ part, path, dot, ring }) => {
           if (!path || !dot || !ring) return;
@@ -312,75 +728,119 @@ export function StageScroll() {
             return;
           }
 
-          const item = labelItems.find((entry) => entry.part.id === part.id);
-          if (!item?.element) return;
+          const anchor = getAnchor(part);
+          const anchorX = anchor.x;
+          const anchorY = anchor.y;
+          let d = "";
 
-          const labelX = item.element.offsetLeft;
-          const labelY = item.element.offsetTop;
-          const labelWidth = item.element.offsetWidth;
-          const labelHeight = item.element.offsetHeight;
-          const baseAnchorX =
-            imageX - svgOffset.x + part.anchor.x * renderedWidth;
-          const baseAnchorY =
-            imageY - svgOffset.y + part.anchor.y * renderedHeight;
-          const anchorX =
-            driftCenterX +
-            driftTranslateX +
-            driftScale * (baseAnchorX - driftCenterX);
-          const anchorY =
-            driftCenterY +
-            driftTranslateY +
-            driftScale * (baseAnchorY - driftCenterY);
+          if (anatomyLayout === "desktop") {
+            const item = labelItems.find(
+              (entry) => entry.part.id === part.id,
+            );
+            if (!item?.element) return;
 
-          let startX = labelX;
-          let startY = labelY;
-          let elbowX = labelX;
-          let elbowY = labelY;
+            const labelX = item.element.offsetLeft;
+            const labelY = item.element.offsetTop;
+            const labelWidth = item.element.offsetWidth;
+            const labelHeight = item.element.offsetHeight;
+            let startX = labelX;
+            let startY = labelY;
+            let elbowX = labelX;
+            let elbowY = labelY;
 
-          if (part.label.attach === "left") {
-            startY = labelY + labelHeight / 2;
-            elbowY = startY;
-            elbowX =
-              startX -
-              Math.max(
-                LEADER_ELBOW_MIN,
-                Math.abs(startX - anchorX) * LEADER_ELBOW_RATIO,
-              );
-          } else if (part.label.attach === "right") {
-            startX = labelX + labelWidth;
-            startY = labelY + labelHeight / 2;
-            elbowY = startY;
-            elbowX =
-              startX +
-              Math.max(
-                LEADER_ELBOW_MIN,
-                Math.abs(anchorX - startX) * LEADER_ELBOW_RATIO,
-              );
-          } else if (part.label.attach === "top") {
-            startX = labelX + labelWidth / 2;
-            elbowX = startX;
-            elbowY =
-              startY -
-              Math.max(
-                LEADER_ELBOW_MIN,
-                Math.abs(startY - anchorY) * LEADER_ELBOW_RATIO,
-              );
+            if (part.label.attach === "left") {
+              startY = labelY + labelHeight / 2;
+              elbowY = startY;
+              elbowX =
+                startX -
+                Math.max(
+                  LEADER_ELBOW_MIN,
+                  Math.abs(startX - anchorX) * LEADER_ELBOW_RATIO,
+                );
+            } else if (part.label.attach === "right") {
+              startX = labelX + labelWidth;
+              startY = labelY + labelHeight / 2;
+              elbowY = startY;
+              elbowX =
+                startX +
+                Math.max(
+                  LEADER_ELBOW_MIN,
+                  Math.abs(anchorX - startX) * LEADER_ELBOW_RATIO,
+                );
+            } else if (part.label.attach === "top") {
+              startX = labelX + labelWidth / 2;
+              elbowX = startX;
+              elbowY =
+                startY -
+                Math.max(
+                  LEADER_ELBOW_MIN,
+                  Math.abs(startY - anchorY) * LEADER_ELBOW_RATIO,
+                );
+            } else {
+              startX = labelX + labelWidth / 2;
+              startY = labelY + labelHeight;
+              elbowX = startX;
+              elbowY =
+                startY +
+                Math.max(
+                  LEADER_ELBOW_MIN,
+                  Math.abs(anchorY - startY) * LEADER_ELBOW_RATIO,
+                );
+            }
+
+            d = `M ${startX} ${startY} L ${elbowX} ${elbowY} L ${anchorX} ${anchorY}`;
           } else {
-            startX = labelX + labelWidth / 2;
-            startY = labelY + labelHeight;
-            elbowX = startX;
-            elbowY =
-              startY +
-              Math.max(
-                LEADER_ELBOW_MIN,
-                Math.abs(anchorY - startY) * LEADER_ELBOW_RATIO,
-              );
+            const geometry = tabletGeometry.get(part.id);
+            if (!geometry) return;
+
+            const isAbove = part.tabletSide === "above";
+            const start = {
+              x: geometry.left + geometry.width / 2,
+              y: isAbove
+                ? geometry.top + geometry.height
+                : geometry.top,
+            };
+            const baseElbowY = isAbove
+              ? start.y +
+                Math.max(
+                  LEADER_ELBOW_MIN,
+                  Math.abs(anchorY - start.y) * LEADER_ELBOW_RATIO,
+                )
+              : start.y -
+                Math.max(
+                  LEADER_ELBOW_MIN,
+                  Math.abs(start.y - anchorY) * LEADER_ELBOW_RATIO,
+                );
+            const obstacles: LabelRect[] = [];
+
+            labelItems.forEach(({ part: otherPart }) => {
+              if (otherPart.id === part.id) return;
+              const other = tabletGeometry.get(otherPart.id);
+              if (!other) return;
+              obstacles.push({
+                x: other.left,
+                y: other.top,
+                w: other.width,
+                h: other.height,
+              });
+            });
+
+            const points = chooseTabletLeader(
+              start,
+              { x: anchorX, y: anchorY },
+              baseElbowY,
+              isAbove,
+              obstacles,
+            );
+
+            d = points
+              .map((point, index) =>
+                `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`,
+              )
+              .join(" ");
           }
 
-          path.setAttribute(
-            "d",
-            `M ${startX} ${startY} L ${elbowX} ${elbowY} L ${anchorX} ${anchorY}`,
-          );
+          path.setAttribute("d", d);
           dot.setAttribute("cx", `${anchorX}`);
           dot.setAttribute("cy", `${anchorY}`);
           ring.setAttribute("cx", `${anchorX}`);
@@ -448,7 +908,7 @@ export function StageScroll() {
           });
         });
 
-        gsap.set([eyebrow, lead, form, links], {
+        gsap.set([lead, form, links], {
           opacity: 1 - exitEased,
           y: -12 * exitEased,
         });
@@ -481,6 +941,19 @@ export function StageScroll() {
           gsap.set(element, {
             opacity: reveal,
             y: (1 - reveal) * (phone ? LABEL_RISE.phone : LABEL_RISE.desktop),
+          });
+        });
+
+        markerItems.forEach(({ element }, index) => {
+          if (!element) return;
+
+          const reveal = clamp(
+            (labelVis - index * LABEL_REVEAL.stagger) / LABEL_REVEAL.duration,
+          );
+
+          gsap.set(element, {
+            opacity: reveal,
+            y: (1 - reveal) * PHONE_MARKER.rise,
           });
         });
 
@@ -693,7 +1166,7 @@ export function StageScroll() {
       };
 
       const handlePointerMove = (event: PointerEvent) => {
-        if (!isLeaderLayout()) return;
+        if (!isDriftLayout()) return;
 
         pointerTargetX = clampSigned(
           (event.clientX / window.innerWidth) * 2 - 1,
@@ -729,7 +1202,7 @@ export function StageScroll() {
         const delta = lastTickerTime === null ? 0 : Math.max(0, time - lastTickerTime);
         lastTickerTime = time;
 
-        if (!hoverMedia.matches || !isLeaderLayout()) {
+        if (!hoverMedia.matches || !isDriftLayout()) {
           const wasRendered = driftRendered;
           pointerX = 0;
           pointerY = 0;
@@ -768,7 +1241,6 @@ export function StageScroll() {
       const introTargets = [
         portraitIntro,
         ...introLines,
-        introEyebrow,
         introLead,
         introForm,
         introLinks,
@@ -825,6 +1297,7 @@ export function StageScroll() {
         if (
           introStarted ||
           reducedMotion.matches ||
+          window.innerWidth <= WIDTH_THRESHOLD ||
           window.innerHeight <= HEIGHT_THRESHOLD
         ) {
           removeIntroPending();
@@ -841,6 +1314,7 @@ export function StageScroll() {
           window.scrollY !== 0 ||
           window.location.hash ||
           reducedMotion.matches ||
+          window.innerWidth <= WIDTH_THRESHOLD ||
           window.innerHeight <= HEIGHT_THRESHOLD
         ) {
           removeIntroPending();
@@ -986,7 +1460,7 @@ export function StageScroll() {
             1.05,
           )
           .fromTo(
-            [introEyebrow, introForm, introLinks],
+            [introForm, introLinks],
             { y: 10, opacity: 0 },
             {
               y: 0,
@@ -1155,9 +1629,7 @@ export function StageScroll() {
         const widthChanged = width !== lastWidth;
         const heightChanged =
           Math.abs(height - lastHeight) > HEIGHT_REFRESH_THRESHOLD;
-        const leaderMode =
-          width >= LEADER_MODE.minWidth &&
-          width / height >= LEADER_MODE.minAspectRatio;
+        const leaderMode = getAnatomyLayout(width, height);
         const leaderModeChanged = leaderMode !== lastLeaderMode;
         const nextMode = getMode();
 
