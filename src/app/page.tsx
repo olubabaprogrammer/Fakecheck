@@ -31,7 +31,7 @@ export default function Home() {
       <main>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){var html=document.documentElement;if(html.classList.contains("intro-pending")){return;}var seen=false;try{seen=sessionStorage.getItem("fc-intro-seen")==="1";}catch(error){}var force=false;try{force=new URLSearchParams(window.location.search).get("intro")==="1";}catch(error){}var reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;if(window.scrollY!==0||window.location.hash||reduced||window.innerHeight<=700||window.innerWidth<=768||(!force&&seen)){return;}html.classList.add("intro-pending");html.dataset.introDeadline=String(performance.now()+4000);window.setTimeout(function(){html.classList.remove("intro-pending");},4000);})();`,
+            __html: `(function(){var html=document.documentElement;if(html.classList.contains("intro-pending")){return;}var seen=false;try{seen=sessionStorage.getItem("fc-intro-seen")==="1";}catch(error){}var force=false;try{force=new URLSearchParams(window.location.search).get("intro")==="1";}catch(error){}var reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;if(window.scrollY!==0||window.location.hash||reduced||window.innerHeight<=700||(!force&&seen)){return;}html.classList.add("intro-pending");html.dataset.introDeadline=String(performance.now()+4000);window.setTimeout(function(){html.classList.remove("intro-pending");},4000);})();`,
           }}
         />
         <div className="stage-runway" data-stage-runway>

@@ -33,7 +33,6 @@ const clampSigned = (value: number) => Math.min(1, Math.max(-1, value));
 const smoothstep = (value: number) => value * value * (3 - 2 * value);
 const ease = smoothstep;
 
-const WIDTH_THRESHOLD = 768;
 const HEIGHT_THRESHOLD = 700;
 const RESIZE_DEBOUNCE = 200;
 const HEIGHT_REFRESH_THRESHOLD = 80;
@@ -1297,7 +1296,6 @@ export function StageScroll() {
         if (
           introStarted ||
           reducedMotion.matches ||
-          window.innerWidth <= WIDTH_THRESHOLD ||
           window.innerHeight <= HEIGHT_THRESHOLD
         ) {
           removeIntroPending();
@@ -1314,7 +1312,6 @@ export function StageScroll() {
           window.scrollY !== 0 ||
           window.location.hash ||
           reducedMotion.matches ||
-          window.innerWidth <= WIDTH_THRESHOLD ||
           window.innerHeight <= HEIGHT_THRESHOLD
         ) {
           removeIntroPending();
