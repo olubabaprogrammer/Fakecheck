@@ -3,7 +3,6 @@ export function SectionHeading({
   title,
   description,
   id,
-  dark = false,
 }: {
   eyebrow?: string;
   title: string;
@@ -14,28 +13,16 @@ export function SectionHeading({
   return (
     <div className="max-w-2xl">
       {eyebrow ? (
-        <p
-          className={`text-xs font-medium uppercase tracking-[0.12em] ${
-            dark ? "text-background/60" : "text-muted-text"
-          }`}
-        >
-          {eyebrow}
-        </p>
+        <p className="text-sm font-medium text-ice">{eyebrow}</p>
       ) : null}
       <h2
         id={id}
-        className={`mt-2.5 text-3xl font-light tracking-tight sm:text-4xl ${
-          dark ? "text-background" : "text-ink"
-        }`}
+        className="mt-1.5 text-2xl font-normal tracking-[-0.025em] text-ink sm:text-3xl"
       >
         {title}
       </h2>
       {description ? (
-        <p
-          className={`mt-3 text-[15px] leading-relaxed sm:text-base ${
-            dark ? "text-background/70" : "text-muted-text"
-          }`}
-        >
+        <p className="mt-2.5 text-[15px] leading-relaxed text-muted-text sm:text-base">
           {description}
         </p>
       ) : null}

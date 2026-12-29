@@ -370,26 +370,50 @@ body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"]
 body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header] > div {
   max-width: none;
   padding: 0;
+  align-items: center;
 }
 
 body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header] a[href="/"] {
-  min-height: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
   font-size: 1.5rem;
   font-weight: 500;
+  line-height: 1;
   letter-spacing: -0.04em;
   text-transform: none;
   color: #f5f9ff;
 }
 
 body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header] a:not([href="/"]),
-body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header] span,
 body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header] button {
+  display: inline-flex;
+  align-items: center;
   min-height: 2.25rem;
   font-size: 0.73rem;
   font-weight: 500;
+  line-height: 1;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: #c2d9ea;
+}
+
+body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header] [data-header-part="name"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  min-height: 2.25rem;
+  border: 0;
+  border-radius: 9999px;
+  background: #ffffff;
+  color: #1d4ed8;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: uppercase;
 }
 
 body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header] a[href="/login"],
@@ -1745,17 +1769,31 @@ body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"]
 }
 
 body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header][data-compact] > div {
-  gap: 1.35rem;
+  gap: 0.85rem;
   padding: 0;
 }
 
 body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header][data-compact] a[href="/"] {
-  min-height: 0;
+  min-height: 2rem;
   font-size: 1.15rem;
 }
 
+body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header][data-compact] a:not([href="/"]),
+body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header][data-compact] button {
+  min-height: 2rem;
+}
+
+body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header][data-compact] a[href="/login"],
+body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header][data-compact] a[href="/signup"],
+body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header][data-compact] button {
+  padding-inline: 0.7rem;
+}
+
 body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header][data-compact] [data-header-part="name"] {
-  display: none;
+  width: 2rem;
+  height: 2rem;
+  min-height: 2rem;
+  font-size: 0.8rem;
 }
 
 @media (max-width: 700px) and (min-height: 701px) and (prefers-reduced-motion: no-preference) {
@@ -1774,16 +1812,30 @@ body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"]
   }
 
   body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header] > div {
-    gap: 1.35rem;
+    gap: 0.65rem;
     padding: 0;
   }
 
   body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header] a[href="/"] {
-    min-height: 0;
-    font-size: 1.15rem;
+    min-height: 2rem;
+    font-size: 1.1rem;
+  }
+
+  body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header] a:not([href="/"]),
+  body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header] button {
+    min-height: 2rem;
+  }
+
+  body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header] a[href="/login"],
+  body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header] a[href="/signup"],
+  body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header] button {
+    padding-inline: 0.65rem;
   }
 
   body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"])) [data-site-header] [data-header-part="name"] {
-    display: none;
+    width: 2rem;
+    height: 2rem;
+    min-height: 2rem;
+    font-size: 0.8rem;
   }
 }

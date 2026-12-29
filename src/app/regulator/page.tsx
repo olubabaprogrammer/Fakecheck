@@ -3,8 +3,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 
 import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
-import { FormField } from "@/components/ui/FormField";
+import { FormField, inputClassName } from "@/components/ui/FormField";
 import { PageShell } from "@/components/ui/PageShell";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -26,9 +25,6 @@ export const metadata = {
 const SEVERITIES = ["LOW", "MEDIUM", "HIGH"] as const;
 const REPORTS_LIMIT = 20;
 
-const pillControlClass =
-  "w-full min-h-11 rounded-full border border-border bg-surface px-4 py-2 text-xs font-medium uppercase tracking-[0.12em] text-ink motion-safe:transition-colors focus:border-moss focus:outline-none focus:ring-2 focus:ring-moss/25";
-
 type Filters = {
   from: string;
   to: string;
@@ -46,7 +42,7 @@ export default function RegulatorPage({
       breadcrumb={
         <Link
           href="/"
-          className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+          className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice"
         >
           FakeCheck
         </Link>
@@ -218,246 +214,274 @@ async function RegulatorData({
   );
 
   return (
-    <div className="space-y-8">
-      <Card title="Filters">
-        <form method="get" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <FormField label="From" htmlFor="from">
-            <input
-              id="from"
-              name="from"
-              type="date"
-              defaultValue={filters.from}
-              className={pillControlClass}
-            />
-          </FormField>
-          <FormField label="To" htmlFor="to">
-            <input
-              id="to"
-              name="to"
-              type="date"
-              defaultValue={filters.to}
-              className={pillControlClass}
-            />
-          </FormField>
-          <FormField label="Category" htmlFor="category">
-            <select
-              id="category"
-              name="category"
-              defaultValue={filters.category}
-              className={pillControlClass}
-            >
-              <option value="">All categories</option>
-              {PRODUCT_CATEGORIES.map((value) => (
-                <option key={value} value={value}>
-                  {categoryLabels[value]}
-                </option>
-              ))}
-            </select>
-          </FormField>
-          <FormField label="Severity" htmlFor="severity">
-            <select
-              id="severity"
-              name="severity"
-              defaultValue={filters.severity}
-              className={pillControlClass}
-            >
-              <option value="">Any</option>
-              {SEVERITIES.map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </select>
-          </FormField>
-          <div className="flex items-end">
-            <Button type="submit" className="w-full sm:w-auto">
-              Apply
-            </Button>
-          </div>
-        </form>
-      </Card>
+    <div className="space-y-10">
+      <form
+        method="get"
+        className="grid gap-4 border-b border-border pb-8 sm:grid-cols-2 lg:grid-cols-5"
+      >
+        <FormField label="From" htmlFor="from">
+          <input
+            id="from"
+            name="from"
+            type="date"
+            defaultValue={filters.from}
+            className={inputClassName}
+          />
+        </FormField>
+        <FormField label="To" htmlFor="to">
+          <input
+            id="to"
+            name="to"
+            type="date"
+            defaultValue={filters.to}
+            className={inputClassName}
+          />
+        </FormField>
+        <FormField label="Category" htmlFor="category">
+          <select
+            id="category"
+            name="category"
+            defaultValue={filters.category}
+            className={inputClassName}
+          >
+            <option value="">All categories</option>
+            {PRODUCT_CATEGORIES.map((value) => (
+              <option key={value} value={value}>
+                {categoryLabels[value]}
+              </option>
+            ))}
+          </select>
+        </FormField>
+        <FormField label="Severity" htmlFor="severity">
+          <select
+            id="severity"
+            name="severity"
+            defaultValue={filters.severity}
+            className={inputClassName}
+          >
+            <option value="">Any</option>
+            {SEVERITIES.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+        </FormField>
+        <div className="flex items-end">
+          <Button type="submit" className="w-full sm:w-auto">
+            Apply
+          </Button>
+        </div>
+      </form>
 
-      <Card title="Hotspots by state">
-        <Table
-          headers={[
-            "State",
-            "Flags",
-            "Suspicious scans",
-            "Not found scans",
-            "Reports",
-            "Activity",
-          ]}
-        >
-          {hotspots.map((row) => {
-            const total =
-              row.flags + row.suspiciousScans + row.notFoundScans + row.reports;
-            return (
+      <div className="grid gap-10 lg:grid-cols-2 lg:gap-0 lg:divide-x lg:divide-border">
+        <section className="min-w-0 lg:pr-10">
+          <h2 className="mb-4 text-lg font-normal tracking-[-0.02em] text-ink">
+            Hotspots by state
+          </h2>
+          <div className="border-t border-border">
+            <Table
+              headers={[
+                "State",
+                "Flags",
+                "Suspicious",
+                "Not found",
+                "Reports",
+                "Activity",
+              ]}
+            >
+              {hotspots.map((row) => {
+                const total =
+                  row.flags +
+                  row.suspiciousScans +
+                  row.notFoundScans +
+                  row.reports;
+                return (
+                  <tr
+                    key={row.region}
+                    className="motion-safe:transition-colors hover:bg-white/[0.04]"
+                  >
+                    <td className="px-4 py-3.5 font-medium text-ink">
+                      {row.region}
+                    </td>
+                    <td className="px-4 py-3.5 tabular-nums text-ink">
+                      {row.flags}
+                    </td>
+                    <td className="px-4 py-3.5 tabular-nums text-amber-text">
+                      {row.suspiciousScans}
+                    </td>
+                    <td className="px-4 py-3.5 tabular-nums text-terracotta-text">
+                      {row.notFoundScans}
+                    </td>
+                    <td className="px-4 py-3.5 tabular-nums text-muted-text">
+                      {row.reports}
+                    </td>
+                    <td className="w-28 px-4 py-3.5">
+                      <ProgressBar
+                        value={total}
+                        max={maxHotspotLoad}
+                        tone={row.flags > 0 ? "terracotta" : "amber"}
+                        label={`${row.region} incident share`}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </Table>
+          </div>
+        </section>
+
+        <section className="min-w-0 border-t border-border pt-8 lg:border-t-0 lg:pl-10 lg:pt-0">
+          <h2 className="mb-4 text-lg font-normal tracking-[-0.02em] text-ink">
+            By category
+          </h2>
+          <div className="border-t border-border">
+            <Table
+              headers={[
+                "Category",
+                "Flags",
+                "Suspicious",
+                "Not found",
+                "Reports",
+              ]}
+            >
+              {byCategory.map((row) => (
+                <tr
+                  key={row.category}
+                  className="motion-safe:transition-colors hover:bg-white/[0.04]"
+                >
+                  <td className="px-4 py-3.5 font-medium text-ink">
+                    {row.label}
+                  </td>
+                  <td className="px-4 py-3.5 tabular-nums text-ink">
+                    {row.flags}
+                  </td>
+                  <td className="px-4 py-3.5 tabular-nums text-amber-text">
+                    {row.suspiciousScans}
+                  </td>
+                  <td className="px-4 py-3.5 tabular-nums text-terracotta-text">
+                    {row.notFoundScans}
+                  </td>
+                  <td className="px-4 py-3.5 tabular-nums text-muted-text">
+                    {row.reports}
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          </div>
+        </section>
+      </div>
+
+      <section className="border-t border-border pt-8">
+        <h2 className="mb-4 text-lg font-normal tracking-[-0.02em] text-ink">
+          Latest flags
+        </h2>
+        <div className="border-t border-border">
+          <Table
+            headers={[
+              "Brand",
+              "Batch",
+              "Code",
+              "Type",
+              "Severity",
+              "Time",
+              "Details",
+              "Resolved",
+            ]}
+          >
+            {flags.map((flag) => (
               <tr
-                key={row.region}
-                className="motion-safe:transition-colors hover:bg-muted/40"
+                key={flag.id}
+                className="motion-safe:transition-colors hover:bg-white/[0.04]"
               >
                 <td className="px-4 py-3.5 font-medium text-ink">
-                  {row.region}
+                  {flag.batch?.brand.name ?? "-"}
                 </td>
-                <td className="px-4 py-3.5 tabular-nums text-ink">
-                  {row.flags}
+                <td className="px-4 py-3.5 text-ink">
+                  {flag.batch?.productName ?? "-"}
                 </td>
-                <td className="px-4 py-3.5 tabular-nums text-amber-text">
-                  {row.suspiciousScans}
+                <td className="px-4 py-3.5 font-mono text-sm tracking-[0.06em] text-ink">
+                  {flag.code?.value ?? "-"}
                 </td>
-                <td className="px-4 py-3.5 tabular-nums text-terracotta-text">
-                  {row.notFoundScans}
+                <td className="px-4 py-3.5">
+                  <StatusBadge value={flag.type} />
+                </td>
+                <td className="px-4 py-3.5">
+                  <StatusBadge value={flag.severity} />
                 </td>
                 <td className="px-4 py-3.5 tabular-nums text-muted-text">
-                  {row.reports}
+                  {flag.createdAt.toISOString().slice(0, 10)}
                 </td>
-                <td className="w-36 px-4 py-3.5">
-                  <ProgressBar
-                    value={total}
-                    max={maxHotspotLoad}
-                    tone={row.flags > 0 ? "terracotta" : "amber"}
-                    label={`${row.region} incident share`}
-                  />
+                <td className="px-4 py-3.5 text-muted-text">{flag.details}</td>
+                <td className="px-4 py-3.5 text-muted-text">
+                  {flag.resolved ? "Yes" : "No"}
                 </td>
               </tr>
-            );
-          })}
-        </Table>
-      </Card>
+            ))}
+          </Table>
+        </div>
+      </section>
 
-      <Card title="By category">
-        <Table
-          headers={[
-            "Category",
-            "Flags",
-            "Suspicious scans",
-            "Not found scans",
-            "Reports",
-          ]}
-        >
-          {byCategory.map((row) => (
-            <tr
-              key={row.category}
-              className="motion-safe:transition-colors hover:bg-muted/40"
-            >
-              <td className="px-4 py-3.5 font-medium text-ink">{row.label}</td>
-              <td className="px-4 py-3.5 tabular-nums text-ink">
-                {row.flags}
-              </td>
-              <td className="px-4 py-3.5 tabular-nums text-amber-text">
-                {row.suspiciousScans}
-              </td>
-              <td className="px-4 py-3.5 tabular-nums text-terracotta-text">
-                {row.notFoundScans}
-              </td>
-              <td className="px-4 py-3.5 tabular-nums text-muted-text">
-                {row.reports}
-              </td>
-            </tr>
-          ))}
-        </Table>
-      </Card>
-
-      <Card title="Latest flags">
-        <Table
-          headers={[
-            "Brand",
-            "Batch",
-            "Code",
-            "Type",
-            "Severity",
-            "Time",
-            "Details",
-            "Resolved",
-          ]}
-        >
-          {flags.map((flag) => (
-            <tr
-              key={flag.id}
-              className="motion-safe:transition-colors hover:bg-muted/40"
-            >
-              <td className="px-4 py-3.5 font-medium text-ink">
-                {flag.batch?.brand.name ?? "-"}
-              </td>
-              <td className="px-4 py-3.5 text-ink">
-                {flag.batch?.productName ?? "-"}
-              </td>
-              <td className="px-4 py-3.5 font-mono text-sm tracking-[0.06em] text-ink">
-                {flag.code?.value ?? "-"}
-              </td>
-              <td className="px-4 py-3.5">
-                <StatusBadge value={flag.type} />
-              </td>
-              <td className="px-4 py-3.5">
-                <StatusBadge value={flag.severity} />
-              </td>
-              <td className="px-4 py-3.5 tabular-nums text-muted-text">
-                {flag.createdAt.toISOString().slice(0, 10)}
-              </td>
-              <td className="px-4 py-3.5 text-muted-text">{flag.details}</td>
-              <td className="px-4 py-3.5 text-muted-text">
-                {flag.resolved ? "Yes" : "No"}
-              </td>
-            </tr>
-          ))}
-        </Table>
-      </Card>
-
-      <Card title="Latest reports">
+      <section className="border-t border-border pt-8">
+        <h2 className="mb-4 text-lg font-normal tracking-[-0.02em] text-ink">
+          Latest reports
+        </h2>
         {reports.length === 0 ? (
           <p className="text-[15px] text-muted-text">
             No reports yet. They arrive through the public report form.
           </p>
         ) : (
-          <Table
-            headers={[
-              "Product",
-              "Shop",
-              "State",
-              "Description",
-              "Code",
-              "Time",
-              "Status",
-              "",
-            ]}
-          >
-            {reports.map((report) => (
-              <tr
-                key={report.id}
-                className="motion-safe:transition-colors hover:bg-muted/40"
-              >
-                <td className="px-4 py-3.5 font-medium text-ink">
-                  {report.productName}
-                </td>
-                <td className="px-4 py-3.5 text-ink">{report.shopName}</td>
-                <td className="px-4 py-3.5 text-muted-text">{report.region}</td>
-                <td className="px-4 py-3.5 text-muted-text">
-                  {report.description}
-                </td>
-                <td className="px-4 py-3.5 font-mono text-sm tracking-[0.06em] text-ink">
-                  {report.codeEntered ?? "-"}
-                </td>
-                <td className="px-4 py-3.5 tabular-nums text-muted-text">
-                  {report.createdAt.toISOString().slice(0, 10)}
-                </td>
-                <td className="px-4 py-3.5">
-                  <StatusBadge value={report.status} />
-                </td>
-                <td className="px-4 py-3.5">
-                  {report.status === "NEW" ? (
-                    <form action={markReportReviewed}>
-                      <input type="hidden" name="reportId" value={report.id} />
-                      <Button type="submit" variant="secondary">
-                        Mark reviewed
-                      </Button>
-                    </form>
-                  ) : null}
-                </td>
-              </tr>
-            ))}
-          </Table>
+          <div className="border-t border-border">
+            <Table
+              headers={[
+                "Product",
+                "Shop",
+                "State",
+                "Description",
+                "Code",
+                "Time",
+                "Status",
+                "",
+              ]}
+            >
+              {reports.map((report) => (
+                <tr
+                  key={report.id}
+                  className="motion-safe:transition-colors hover:bg-white/[0.04]"
+                >
+                  <td className="px-4 py-3.5 font-medium text-ink">
+                    {report.productName}
+                  </td>
+                  <td className="px-4 py-3.5 text-ink">{report.shopName}</td>
+                  <td className="px-4 py-3.5 text-muted-text">{report.region}</td>
+                  <td className="px-4 py-3.5 text-muted-text">
+                    {report.description}
+                  </td>
+                  <td className="px-4 py-3.5 font-mono text-sm tracking-[0.06em] text-ink">
+                    {report.codeEntered ?? "-"}
+                  </td>
+                  <td className="px-4 py-3.5 tabular-nums text-muted-text">
+                    {report.createdAt.toISOString().slice(0, 10)}
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <StatusBadge value={report.status} />
+                  </td>
+                  <td className="px-4 py-3.5">
+                    {report.status === "NEW" ? (
+                      <form action={markReportReviewed}>
+                        <input type="hidden" name="reportId" value={report.id} />
+                        <Button type="submit" variant="secondary">
+                          Mark reviewed
+                        </Button>
+                      </form>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          </div>
         )}
-      </Card>
+      </section>
     </div>
   );
 }

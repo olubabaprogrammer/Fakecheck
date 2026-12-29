@@ -41,19 +41,19 @@ const verdictAppearance: Record<
   }
 > = {
   GENUINE: {
-    surface: "border-moss/30 bg-moss/12",
+    surface: "border-moss/35 bg-moss/12",
     label: "GENUINE",
     text: "text-moss-text",
     Icon: CheckCircleIcon,
   },
   SUSPICIOUS: {
-    surface: "border-amber/30 bg-amber/12",
+    surface: "border-amber/35 bg-amber/12",
     label: "SUSPICIOUS",
     text: "text-amber-text",
     Icon: AlertTriangleIcon,
   },
   NOT_FOUND: {
-    surface: "border-terracotta/30 bg-terracotta/12",
+    surface: "border-terracotta/35 bg-terracotta/12",
     label: "NOT FOUND",
     text: "text-terracotta-text",
     Icon: CloseCircleIcon,
@@ -180,7 +180,7 @@ export function VerifyForm({ initialCode }: { initialCode: string }) {
           </select>
         </FormField>
 
-        <div className="rounded-xl border border-border bg-background px-4 py-4">
+        <div className="border-y border-border py-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-text">
               {position
@@ -219,12 +219,12 @@ export function VerifyForm({ initialCode }: { initialCode: string }) {
       <div aria-live="polite">
         {outcome && verdict ? (
           <section
-            className={`fc-fade rounded-2xl border p-6 sm:p-8 ${verdict.surface}`}
+            className={`fc-fade rounded-xl border p-6 sm:p-7 ${verdict.surface}`}
           >
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className={`flex items-center gap-3 ${verdict.text}`}>
                 <verdict.Icon className="h-7 w-7 shrink-0" />
-                <p className="text-3xl font-semibold tracking-tight sm:text-4xl">
+                <p className="text-3xl font-normal tracking-[-0.03em] sm:text-4xl">
                   {verdict.label}
                 </p>
               </div>
@@ -236,10 +236,10 @@ export function VerifyForm({ initialCode }: { initialCode: string }) {
             </p>
 
             {outcome.code ? (
-              <div className="mt-6 rounded-2xl border border-border bg-surface p-5 sm:p-6">
+              <div className="mt-6 border-t border-border pt-6">
                 <dl className="grid gap-4 text-[15px] sm:grid-cols-2">
                   <div>
-                    <dt className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text">
+                    <dt className="text-xs font-medium text-muted-text">
                       Product
                     </dt>
                     <dd className="mt-1 font-medium text-ink">
@@ -247,7 +247,7 @@ export function VerifyForm({ initialCode }: { initialCode: string }) {
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text">
+                    <dt className="text-xs font-medium text-muted-text">
                       Brand
                     </dt>
                     <dd className="mt-1 font-medium text-ink">
@@ -255,7 +255,7 @@ export function VerifyForm({ initialCode }: { initialCode: string }) {
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text">
+                    <dt className="text-xs font-medium text-muted-text">
                       Code status
                     </dt>
                     <dd className="mt-1 font-mono text-sm text-ink">
@@ -263,13 +263,13 @@ export function VerifyForm({ initialCode }: { initialCode: string }) {
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text">
+                    <dt className="text-xs font-medium text-muted-text">
                       Expected region
                     </dt>
                     <dd className="mt-1 text-ink">{outcome.code.expectedRegion}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text">
+                    <dt className="text-xs font-medium text-muted-text">
                       Category
                     </dt>
                     <dd className="mt-1 text-ink">
@@ -277,7 +277,7 @@ export function VerifyForm({ initialCode }: { initialCode: string }) {
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text">
+                    <dt className="text-xs font-medium text-muted-text">
                       Expires
                     </dt>
                     <dd className="mt-1 text-ink">
@@ -287,7 +287,7 @@ export function VerifyForm({ initialCode }: { initialCode: string }) {
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text">
+                    <dt className="text-xs font-medium text-muted-text">
                       Regulatory number
                     </dt>
                     <dd className="mt-1 font-mono text-sm text-ink">
@@ -295,7 +295,7 @@ export function VerifyForm({ initialCode }: { initialCode: string }) {
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text">
+                    <dt className="text-xs font-medium text-muted-text">
                       Manufacturer
                     </dt>
                     <dd className="mt-1 text-ink">
@@ -305,7 +305,7 @@ export function VerifyForm({ initialCode }: { initialCode: string }) {
                 </dl>
 
                 {outcome.code.expired ? (
-                  <p className="mt-5 flex items-center gap-2 rounded-xl border border-amber/30 bg-amber/12 px-4 py-3 text-sm font-medium text-amber-text">
+                  <p className="mt-5 flex items-center gap-2 border-l-2 border-amber bg-amber/12 px-4 py-3 text-sm font-medium text-amber-text">
                     <AlertTriangleIcon className="h-4 w-4 shrink-0" />
                     <span>This product is past its expiry date</span>
                   </p>

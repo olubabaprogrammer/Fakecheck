@@ -18,7 +18,7 @@ export default function VerifyPage({ searchParams }: PageProps<"/verify">) {
       breadcrumb={
         <Link
           href="/"
-          className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+          className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice"
         >
           FakeCheck
         </Link>

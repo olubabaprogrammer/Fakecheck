@@ -10,28 +10,29 @@ export async function SessionHeader() {
     user?.role === "REGULATOR" ? "/regulator" : "/brand";
   const displayName =
     user?.role === "BRAND"
-      ? (user.brandName || "Brand")
+      ? user.brandName || "Brand"
       : user?.role === "REGULATOR"
       ? "Regulator"
       : "";
+  const initial = displayName.trim().charAt(0).toUpperCase() || "B";
 
   return (
     <header
       data-site-header
-      className="border-b border-border bg-background text-ink"
+      className="border-b border-border bg-[#040d1a]/70 text-ink backdrop-blur-md"
     >
-      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-6">
+      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-6">
+        <div className="flex min-w-0 items-center gap-4 sm:gap-6">
           <Link
             href="/"
-            className="inline-flex min-h-11 items-center text-base font-semibold tracking-tight text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+            className="inline-flex h-9 items-center text-lg font-medium leading-none tracking-[-0.03em] text-ink sm:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice"
           >
             FakeCheck
           </Link>
           {user && (
             <Link
               href={dashboardHref}
-              className="inline-flex min-h-11 items-center text-xs font-medium uppercase tracking-[0.12em] text-muted-text motion-safe:transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+              className="inline-flex h-9 items-center text-sm font-medium leading-none text-ice motion-safe:transition-colors hover:text-ink sm:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice"
             >
               Dashboard
             </Link>
@@ -39,33 +40,35 @@ export async function SessionHeader() {
         </div>
 
         {user ? (
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex shrink-0 items-center gap-2.5 sm:gap-3.5">
             <span
               data-header-part="name"
-              className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text"
+              title={displayName}
+              aria-label={displayName}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-sm font-semibold leading-none tracking-normal text-[#1D4ED8]"
             >
-              {displayName}
+              {initial}
             </span>
-            <form action={logout}>
+            <form action={logout} className="flex items-center">
               <button
                 type="submit"
-                className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-xs font-medium uppercase tracking-[0.12em] text-ink motion-safe:transition-colors hover:border-ink/40 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+                className="inline-flex h-9 items-center justify-center rounded-xl border border-border bg-white/[0.06] px-3.5 text-sm font-medium leading-none text-ink motion-safe:transition-colors hover:bg-white/[0.12] sm:min-h-11 sm:px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice"
               >
                 Log out
               </button>
             </form>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
             <Link
               href="/login"
-              className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-xs font-medium uppercase tracking-[0.12em] text-ink motion-safe:transition-colors hover:border-ink/40 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+              className="inline-flex h-9 items-center justify-center rounded-xl border border-border bg-white/[0.06] px-3.5 text-sm font-medium leading-none text-ink motion-safe:transition-colors hover:bg-white/[0.12] sm:min-h-11 sm:px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice"
             >
               Log in
             </Link>
             <Link
               href="/signup"
-              className="inline-flex min-h-11 items-center rounded-full bg-ink px-4 text-xs font-medium uppercase tracking-[0.12em] text-background motion-safe:transition-colors hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+              className="inline-flex h-9 items-center justify-center rounded-xl bg-[#cbe1f1] px-3.5 text-sm font-medium leading-none text-[#071322] motion-safe:transition-colors hover:bg-[#dcecf8] sm:min-h-11 sm:px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice"
             >
               Sign up
             </Link>

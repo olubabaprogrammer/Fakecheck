@@ -21,7 +21,7 @@ export function Table({
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-left text-[15px]">
         <thead>
-          <tr className="border-b border-border text-xs font-medium uppercase tracking-[0.12em] text-muted-text">
+          <tr className="border-b border-border text-xs font-medium text-muted-text">
             {headers.map((header, index) => (
               <th key={index} className="px-4 py-3 font-medium whitespace-nowrap">
                 {header}

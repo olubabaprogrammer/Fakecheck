@@ -6,14 +6,13 @@ import { ArrowRightIcon } from "@/components/ui/Icons";
 type Variant = "primary" | "secondary";
 
 const variants: Record<Variant, string> = {
-  primary:
-    "bg-ink text-background hover:bg-ink/85",
+  primary: "bg-[#cbe1f1] text-[#071322] hover:bg-[#dcecf8]",
   secondary:
-    "border border-border bg-transparent text-ink hover:border-ink/40 hover:bg-muted/60",
+    "border border-border bg-white/[0.05] text-ink hover:bg-white/[0.12]",
 };
 
 const base =
-  "group inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium uppercase tracking-[0.12em] motion-safe:transition-all motion-safe:duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss disabled:cursor-not-allowed disabled:opacity-50";
+  "group inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium motion-safe:transition-colors motion-safe:duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice disabled:cursor-not-allowed disabled:opacity-50";
 
 export function Button({
   variant = "primary",
@@ -27,13 +26,10 @@ export function Button({
   children?: ReactNode;
 }) {
   return (
-    <button
-      {...props}
-      className={`${base} ${variants[variant]} ${className}`}
-    >
+    <button {...props} className={`${base} ${variants[variant]} ${className}`}>
       <span>{children}</span>
       {trailingArrow ? (
-        <ArrowRightIcon className="h-3.5 w-3.5 shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:translate-x-1" />
+        <ArrowRightIcon className="h-4 w-4 shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:translate-x-1" />
       ) : null}
     </button>
   );
@@ -54,7 +50,7 @@ export function ButtonLink({
     <Link {...props} className={`${base} ${variants[variant]} ${className}`}>
       <span>{children}</span>
       {trailingArrow ? (
-        <ArrowRightIcon className="h-3.5 w-3.5 shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:translate-x-1" />
+        <ArrowRightIcon className="h-4 w-4 shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:translate-x-1" />
       ) : null}
     </Link>
   );

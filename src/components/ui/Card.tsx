@@ -15,13 +15,13 @@ export function Card({
 }) {
   return (
     <section
-      className={`rounded-2xl border border-border bg-surface motion-safe:transition-colors motion-safe:duration-300 hover:border-ink/25 ${className}`}
+      className={`rounded-xl border border-border bg-[#07162a]/65 backdrop-blur-sm ${className}`}
     >
       {title || description || actions ? (
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-6 sm:py-5">
           <div>
             {title ? (
-              <h2 className="text-lg font-light tracking-tight text-ink">
+              <h2 className="text-lg font-normal tracking-[-0.02em] text-ink">
                 {title}
               </h2>
             ) : null}

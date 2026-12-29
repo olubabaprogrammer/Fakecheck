@@ -31,10 +31,16 @@ const printStyles = `
 }
 
 @media print {
-  .no-print {
+  html {
+    color-scheme: light;
+  }
+
+  .no-print,
+  [data-site-header] {
     display: none !important;
   }
 
+  html,
   body {
     background: #ffffff !important;
     color: #000000 !important;
@@ -124,33 +130,30 @@ async function QrSheet({
     <>
       <div className="no-print mb-8 flex flex-wrap items-start justify-between gap-6 border-b border-border pb-8">
         <div>
-          <nav
-            aria-label="Breadcrumb"
-            className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text"
-          >
+          <nav aria-label="Breadcrumb" className="text-sm text-muted-text">
             <Link
               href="/"
-              className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+              className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice"
             >
               FakeCheck
             </Link>
             {" / "}
             <Link
               href="/brand"
-              className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+              className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice"
             >
               Brand
             </Link>
             {" / "}
             <Link
               href={`/brand/batches/${batch.id}`}
-              className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+              className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice"
             >
               Batch
             </Link>
             {" / QR sheet"}
           </nav>
-          <h1 className="mt-3 text-3xl font-light tracking-tight text-ink sm:text-4xl">
+          <h1 className="mt-3 text-3xl font-normal tracking-[-0.03em] text-ink sm:text-4xl">
             {batch.productName}
           </h1>
           <p className="mt-2 text-[15px] text-muted-text">
@@ -190,7 +193,7 @@ async function QrSheet({
         </div>
       </div>
 
-      <div className="rounded-2xl border border-border bg-[#ffffff] p-4 text-[#000000] print:rounded-none print:border-0 print:p-0">
+      <div className="rounded-xl border border-border bg-[#ffffff] p-4 text-[#000000] print:rounded-none print:border-0 print:p-0">
         <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
           {codes.map((code, index) => (
             <div key={code.value} className="qr-cell flex flex-col items-center">

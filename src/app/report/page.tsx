@@ -14,19 +14,16 @@ export default function ReportPage({ searchParams }: PageProps<"/report">) {
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-4 py-12 sm:px-6 md:py-20">
       <div className="w-full max-w-xl">
-        <nav
-          aria-label="Breadcrumb"
-          className="mb-3 text-xs font-medium uppercase tracking-[0.12em] text-muted-text"
-        >
+        <nav aria-label="Breadcrumb" className="mb-3 text-sm text-muted-text">
           <Link
             href="/"
-            className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss"
+            className="hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice"
           >
             FakeCheck
           </Link>
         </nav>
 
-        <h1 className="text-3xl font-light tracking-tight text-ink sm:text-4xl">
+        <h1 className="text-3xl font-normal tracking-[-0.03em] text-ink sm:text-4xl">
           Report a fake
         </h1>
         <p className="mt-2 text-[15px] leading-relaxed text-muted-text">
@@ -58,7 +55,7 @@ async function ReportLoader({
 
   if (first(query.sent) === "1") {
     return (
-      <div className="space-y-3 rounded-xl border border-moss/30 bg-moss/12 p-5">
+      <div className="space-y-3 border-l-2 border-moss bg-moss/12 px-5 py-4">
         <p className="flex items-center gap-2 text-[15px] font-medium text-moss-text">
           <CheckCircleIcon className="h-5 w-5 shrink-0" />
           <span>Thank you. A regulator will look at your report.</span>

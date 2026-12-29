@@ -26,7 +26,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col bg-background font-sans text-ink antialiased">
-        <Suspense fallback={<div className="h-16 border-b border-border bg-background" />}>
+        <Suspense
+          fallback={<div className="h-16 border-b border-border bg-background/70" />}
+        >
           <SessionHeader />
         </Suspense>
         {children}

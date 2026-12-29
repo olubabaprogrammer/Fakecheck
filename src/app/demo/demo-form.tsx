@@ -4,9 +4,27 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { FormField, inputClassName } from "@/components/ui/FormField";
+import { AlertCircleIcon } from "@/components/ui/Icons";
 import { NIGERIA_REGIONS } from "@/lib/regions";
 
+import { DemoResult, type DemoVerifyOutcome } from "./DemoResult";
+
 type DemoCode = { value: string; productName: string; status: string };
+
+const VERDICTS = ["GENUINE", "SUSPICIOUS", "NOT_FOUND"];
+
+function isOutcome(value: unknown): value is DemoVerifyOutcome {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.result === "string" &&
+    VERDICTS.includes(candidate.result) &&
+    typeof candidate.message === "string" &&
+    (candidate.code === null ||
+      (typeof candidate.code === "object" && candidate.code !== null)) &&
+    Array.isArray(candidate.flags)
+  );
+}
 
 export function DemoForm({ codes }: { codes: DemoCode[] }) {
   const [selected, setSelected] = useState(codes[0]?.value ?? "");
@@ -14,19 +32,32 @@ export function DemoForm({ codes }: { codes: DemoCode[] }) {
   const [region, setRegion] = useState("");
   const [device, setDevice] = useState("phone-1");
   const [pending, setPending] = useState(false);
-  const [response, setResponse] = useState<string>("");
+  const [outcome, setOutcome] = useState<DemoVerifyOutcome | null>(null);
+  const [raw, setRaw] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [scanMeta, setScanMeta] = useState<{
+    region: string | null;
+    deviceId: string;
+  } | null>(null);
 
   async function simulate() {
+    if (pending) return;
+
     const code = (customCode.trim() || selected).trim();
     if (!code) {
-      setResponse(
-        JSON.stringify({ error: "Choose or type a code first." }, null, 2),
-      );
+      setOutcome(null);
+      setRaw("");
+      setError("Choose or type a code first.");
       return;
     }
 
+    const usedRegion = region || null;
+    const usedDeviceId = device.trim() || "phone-1";
+
     setPending(true);
-    setResponse("");
+    setOutcome(null);
+    setRaw("");
+    setError(null);
 
     try {
       const result = await fetch("/api/verify", {
@@ -34,17 +65,54 @@ export function DemoForm({ codes }: { codes: DemoCode[] }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           code,
-          region: region || null,
-          deviceId: device.trim() || "phone-1",
+          region: usedRegion,
+          deviceId: usedDeviceId,
         }),
       });
 
-      const data = await result.json();
-      setResponse(JSON.stringify(data, null, 2));
+      let data: unknown = null;
+      try {
+        data = await result.json();
+      } catch {
+        data = null;
+      }
+
+      if (!result.ok) {
+        const bodyError =
+          typeof data === "object" &&
+          data !== null &&
+          "error" in data &&
+          typeof (data as { error: unknown }).error === "string"
+            ? (data as { error: string }).error
+            : null;
+
+        if (result.status === 429) {
+          const retryAfter = result.headers.get("Retry-After");
+          const base = bodyError ?? "Too many verification attempts.";
+          const retryNumber = retryAfter !== null ? Number(retryAfter) : NaN;
+          setError(
+            retryAfter !== null && Number.isFinite(retryNumber)
+              ? `${base} Try again in ${retryNumber} seconds`
+              : base,
+          );
+        } else if (result.status === 400) {
+          setError(bodyError ?? "Something went wrong. Try again.");
+        } else {
+          setError("Something went wrong. Try again.");
+        }
+        return;
+      }
+
+      if (!isOutcome(data)) {
+        setError("Something went wrong. Try again.");
+        return;
+      }
+
+      setScanMeta({ region: usedRegion, deviceId: usedDeviceId });
+      setOutcome(data);
+      setRaw(JSON.stringify(data, null, 2));
     } catch {
-      setResponse(
-        JSON.stringify({ error: "Could not reach the server." }, null, 2),
-      );
+      setError("Could not reach the server. Try again.");
     } finally {
       setPending(false);
     }
@@ -120,17 +188,25 @@ export function DemoForm({ codes }: { codes: DemoCode[] }) {
           disabled={pending}
           trailingArrow={!pending}
         >
-          {pending ? "Scanning..." : "Simulate"}
+          {pending ? "Simulating..." : "Simulate"}
         </Button>
       </div>
 
-      <div>
-        <h2 className="text-xs font-medium uppercase tracking-[0.12em] text-muted-text">
-          Raw response
-        </h2>
-        <pre className="mt-2.5 overflow-x-auto rounded-xl border border-border bg-background p-4 font-mono text-xs leading-relaxed text-ink">
-          {response || "No scan yet."}
-        </pre>
+      <div role="status" aria-live="polite" className="w-full">
+        {error ? (
+          <p className="flex items-start gap-2 rounded-xl border border-terracotta/35 bg-terracotta/12 px-4 py-3 text-sm text-terracotta-text">
+            <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </p>
+        ) : null}
+        {outcome && scanMeta ? (
+          <DemoResult
+            outcome={outcome}
+            raw={raw}
+            region={scanMeta.region}
+            deviceId={scanMeta.deviceId}
+          />
+        ) : null}
       </div>
     </div>
   );

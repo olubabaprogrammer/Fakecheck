@@ -1,30 +1,52 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-background: #F6F5F1;
-  --color-surface: #FCFBF8;
-  --color-ink: #141613;
-  --color-muted: #ECEAE3;
-  --color-muted-text: #6A6D66;
-  --color-border: #DDDAD1;
-  --color-moss: #6B8E3D;
-  --color-moss-text: #4F6B2A;
-  --color-amber: #B7791F;
-  --color-amber-text: #8A5A12;
-  --color-terracotta: #B5472F;
-  --color-terracotta-text: #8F3320;
+  --color-background: #040d1a;
+  --color-surface: #081a30;
+  --color-ink: #f4f8fd;
+  --color-muted: #0e2644;
+  --color-muted-text: #9eb7d1;
+  --color-border: rgb(174 209 237 / 0.17);
+  --color-moss: #9cc06a;
+  --color-moss-text: #b7db86;
+  --color-amber: #e5b34b;
+  --color-amber-text: #f3c96b;
+  --color-terracotta: #eb8b71;
+  --color-terracotta-text: #f6a690;
+  --color-ice: #c2d9ea;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
+html {
+  color-scheme: dark;
+}
+
 html,
 body {
-  background-color: #F6F5F1;
-  color: #141613;
+  background-color: #040d1a;
+  background-image: radial-gradient(
+    ellipse 95% 70% at 50% 0%,
+    #16406e 0%,
+    #0a213d 48%,
+    #040d1a 100%
+  );
+  background-attachment: fixed;
+  color: #f4f8fd;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+}
+
+select option {
+  background-color: #071629;
+  color: #f4f8fd;
+}
+
+body:has(.brand-shell) [data-site-header] {
+  display: none;
 }
 
 @keyframes fc-fade {

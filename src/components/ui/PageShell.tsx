@@ -14,18 +14,15 @@ export function PageShell({
   children: ReactNode;
 }) {
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 md:py-20">
+    <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 md:py-16">
       {breadcrumb ? (
-        <nav
-          aria-label="Breadcrumb"
-          className="mb-4 text-xs font-medium uppercase tracking-[0.12em] text-muted-text"
-        >
+        <nav aria-label="Breadcrumb" className="mb-4 text-sm text-muted-text">
           {breadcrumb}
         </nav>
       ) : null}
-      <div className="flex flex-wrap items-end justify-between gap-6 border-b border-border pb-8">
+      <div className="flex flex-wrap items-end justify-between gap-6 border-b border-border pb-7">
         <div className="max-w-2xl">
-          <h1 className="text-3xl font-light tracking-tight text-ink sm:text-4xl">
+          <h1 className="text-3xl font-normal tracking-[-0.03em] text-ink sm:text-4xl">
             {title}
           </h1>
           {description ? (
