@@ -76,7 +76,7 @@ All foreign keys cascade on delete. Migrations, in order:
 `20261229120000_brand_status_distributors`.
 
 Seed (`prisma/seed.ts`, run with `npx prisma db seed`) is idempotent. It
-creates the brand "Demo Drinks", three demo batches with 20 codes each of
+creates the brand "Demo Drinks" (approved), three demo batches with 20 codes each of
 10 random uppercase letters and digits ("Demo Water 50cl" as a drink,
 "Demo Paracetamol 500mg" as a drug and "Demo Biscuits" as food), and the
 two demo logins below.
@@ -116,7 +116,7 @@ Brand only (BRAND user, redirected to `/login` otherwise):
   answers 404.
 
 Regulator only (REGULATOR user, redirected to `/login` otherwise):
-- `/regulator` hotspots by state, a breakdown by category, latest flags,
+- `/regulator` brand approvals ("Approve" / "Reject"), hotspots by state, a breakdown by category, latest flags,
   latest reports ("Mark reviewed"), filters `?from=&to=&severity=&category=`.
 
 API:

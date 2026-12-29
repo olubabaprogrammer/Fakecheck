@@ -17,6 +17,7 @@ import { requireRegulatorUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 import { markReportReviewed } from "./actions";
+import { BrandApprovals } from "./brand-approvals";
 
 export const metadata = {
   title: "Regulator | FakeCheck",
@@ -38,7 +39,7 @@ export default function RegulatorPage({
   return (
     <PageShell
       title="Regulator view"
-      description="Clones and fake products reported across all brands."
+      description="Brand approvals, and clones and fake products reported across all brands."
       breadcrumb={
         <Link
           href="/"
@@ -48,13 +49,24 @@ export default function RegulatorPage({
         </Link>
       }
     >
-      <Suspense
-        fallback={
-          <p className="text-[15px] text-muted-text">Loading data...</p>
-        }
-      >
-        <RegulatorData searchParams={searchParams} />
-      </Suspense>
+      <div className="space-y-10">
+        <Suspense
+          fallback={
+            <p className="text-[15px] text-muted-text">Loading brands...</p>
+          }
+        >
+          <BrandApprovals />
+        </Suspense>
+        <div className="border-t border-border pt-8">
+          <Suspense
+            fallback={
+              <p className="text-[15px] text-muted-text">Loading data...</p>
+            }
+          >
+            <RegulatorData searchParams={searchParams} />
+          </Suspense>
+        </div>
+      </div>
     </PageShell>
   );
 }

@@ -79,7 +79,9 @@ async function main() {
   try {
     const brand =
       (await prisma.brand.findFirst({ where: { name: "Demo Drinks" } })) ??
-      (await prisma.brand.create({ data: { name: "Demo Drinks" } }));
+      (await prisma.brand.create({
+        data: { name: "Demo Drinks", status: "APPROVED" },
+      }));
 
     const batchNames: string[] = [];
 
