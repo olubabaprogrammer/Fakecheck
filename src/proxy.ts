@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { prisma } from "@/lib/prisma";
 import {
   SESSION_COOKIE,
   verifySessionToken,
@@ -25,6 +26,17 @@ function homePath(role: SessionRole): string {
   if (role === "REGULATOR") return "/regulator";
   if (role === "BRAND") return "/brand";
   return "/";
+}
+
+/**
+ * Pages stream, so their status is always 200, even for "not found". Only a
+ * check before the page starts can answer with a real 404.
+ */
+async function isUnknownBrand(pathname: string): Promise<boolean> {
+  const id = pathname.match(/^\/regulator\/brands\/([^/]+)\/?$/)?.[1];
+  if (!id) return false;
+
+  return (await prisma.brand.count({ where: { id } })) === 0;
 }
 
 /**
@@ -69,6 +81,13 @@ export async function proxy(request: NextRequest) {
     url.pathname = "/login";
     url.search = "";
     return NextResponse.redirect(url);
+  }
+
+  if (await isUnknownBrand(pathname)) {
+    // No route has this path, so Next.js answers with its 404 page.
+    const url = request.nextUrl.clone();
+    url.pathname = "/regulator/brands/unknown/not-found";
+    return NextResponse.rewrite(url);
   }
 
   return NextResponse.next();

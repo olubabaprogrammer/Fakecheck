@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { FormField, inputClassName } from "@/components/ui/FormField";
 import {
   DOCUMENT_KINDS,
+  formatFileSize,
   hasVerificationErrors,
   MAX_DOCUMENT_BYTES,
   validateVerification,
@@ -63,12 +64,6 @@ const documentLabels: Record<DocumentKind, string> = {
   CAC_CERTIFICATE: "CAC certificate",
   NAFDAC_CERTIFICATE: "NAFDAC certificate",
 };
-
-function formatSize(bytes: number): string {
-  return bytes < 1024 * 1024
-    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
-    : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 export function VerificationForm({
   initialValues,
@@ -241,7 +236,7 @@ function StoredDocument({ document }: { document?: DocumentInfo }) {
     <p className="mt-1 text-[15px] break-all text-ink">
       {document.filename}{" "}
       <span className="text-sm text-muted-text">
-        ({formatSize(document.sizeBytes)})
+        ({formatFileSize(document.sizeBytes)})
       </span>{" "}
       <a
         href={`/api/verification-documents/${document.id}`}

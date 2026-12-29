@@ -49,8 +49,6 @@ async function BrandContent() {
     redirect("/login");
   }
 
-  const isPending = brand.status === "PENDING";
-  const isRejected = brand.status === "REJECTED";
   const isApproved = brand.status === "APPROVED";
 
   const [batches, totalCodes, totalScans, openFlags] = await Promise.all([
@@ -104,17 +102,25 @@ async function BrandContent() {
         </p>
       </header>
 
-      <p className="mt-6 rounded-xl border border-border px-4 py-3 text-sm text-muted-text">
-        Verification: {statusLabels[brand.status]}.{" "}
-        <Link
-          href="/brand/verification"
-          className="font-medium text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice"
-        >
-          {isEditableStatus(brand.status)
-            ? "Complete verification"
-            : "View verification"}
-        </Link>
-      </p>
+      <div className="mt-6 rounded-xl border border-border px-4 py-3 text-sm text-muted-text">
+        <p>
+          Verification: {statusLabels[brand.status]}.{" "}
+          <Link
+            href="/brand/verification"
+            className="font-medium text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice"
+          >
+            {isEditableStatus(brand.status)
+              ? "Complete verification"
+              : "View verification"}
+          </Link>
+        </p>
+        {isApproved ? null : (
+          <p className="mt-1">
+            You can create batches and codes once a regulator approves your
+            brand. Your existing batches and codes keep working.
+          </p>
+        )}
+      </div>
 
       {/* Open KPI row */}
       <section
@@ -146,33 +152,6 @@ async function BrandContent() {
           <p className="mt-1.5 text-sm text-muted-text">Open flags</p>
         </div>
       </section>
-
-      {/* Pending / rejected notice */}
-      {isPending && (
-        <div className="mt-8 rounded-xl border border-white/10 border-l-4 border-l-[#f5b938] bg-[#07101f]/90 p-5">
-          <p className="text-sm font-semibold text-[#f5b938]">
-            Verification pending regulator review
-          </p>
-          <p className="mt-1.5 text-sm leading-relaxed text-muted-text">
-            Your brand account has been registered and is currently pending
-            verification by regulatory authorities. Batch creation and QR
-            generation features are restricted until an official approval is
-            granted.
-          </p>
-        </div>
-      )}
-
-      {isRejected && (
-        <div className="mt-8 rounded-xl border border-white/10 border-l-4 border-l-terracotta bg-[#07101f]/90 p-5">
-          <p className="text-sm font-semibold text-terracotta-text">
-            Account verification rejected
-          </p>
-          <p className="mt-1.5 text-sm leading-relaxed text-muted-text">
-            Your brand verification was rejected by regulatory authorities. You
-            cannot create production batches or generate authenticity codes.
-          </p>
-        </div>
-      )}
 
       {/* Production batches full-width table */}
       <section id="batches" className="mt-10">

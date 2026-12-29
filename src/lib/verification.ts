@@ -96,7 +96,7 @@ const rules: Record<
   website: { name: "website", min: 0, required: false },
 };
 
-function isHttpUrl(value: string): boolean {
+export function isHttpUrl(value: string): boolean {
   try {
     const url = new URL(value);
     return url.protocol === "http:" || url.protocol === "https:";
@@ -144,6 +144,12 @@ export function validateVerification(
 
 export function hasVerificationErrors(errors: VerificationErrors): boolean {
   return Object.keys(errors).length > 0;
+}
+
+export function formatFileSize(bytes: number): string {
+  return bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;

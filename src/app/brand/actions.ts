@@ -27,7 +27,8 @@ export async function createBatch(
   if (brand?.status !== "APPROVED") {
     return {
       errors: {},
-      message: "Your brand account is currently pending regulator verification. Batch and QR generation are restricted until approved.",
+      message:
+        "Your brand has to be approved before you can create batches. Open the verification page to see where it stands.",
     };
   }
 
