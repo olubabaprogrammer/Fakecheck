@@ -27,10 +27,19 @@ Generated client lives in `src/generated/prisma` (gitignored, regenerated
 by `npm install` via the `postinstall` script). The app talks to the
 database through the singleton in `src/lib/prisma.ts`.
 
-- Brand: `id` (cuid), `name`, `createdAt`. Has many `Batch` and `User` rows.
+- Brand: `id` (cuid), `name`, `status` (enum `PENDING` | `APPROVED` |
+  `REJECTED`, default `PENDING`), `createdAt`. Has many `Batch`, `User` and
+  `Distributor` rows. Only an `APPROVED` brand can create batches.
 - User: `id` (cuid), `email` (unique), `passwordHash`, `role` (enum `BRAND`
-  | `REGULATOR`), `brandId` (nullable FK to Brand), `createdAt`. A `BRAND`
+  | `REGULATOR` | `DISTRIBUTOR`), `brandId` (nullable FK to Brand),
+  `distributorId` (nullable FK to Distributor), `createdAt`. A `BRAND`
   user points at exactly one brand; a `REGULATOR` user has no brand.
+- Distributor: `id`, `name`, `contact` (nullable), `region` (nullable),
+  `brandId` (FK to Brand), `createdAt`. No screens use it yet.
+- Shipment: `id`, `batchId` (FK to Batch), `distributorId` (FK to
+  Distributor), `status` (enum `AT_FACTORY` | `IN_TRANSIT` | `DELIVERED` |
+  `REJECTED`, default `IN_TRANSIT`), `dispatchNotes`, `receivedNotes`,
+  `dispatchedAt`, `receivedAt` (nullable). No screens use it yet.
 - Batch: `id`, `brandId` (FK to Brand), `productName`, `quantity`,
   `producedAt`, `expectedRegion`, `category` (enum `ProductCategory`, default
   `DRINK`), `expiryDate` (nullable), `regulatoryNumber` (nullable),
@@ -63,7 +72,8 @@ database through the singleton in `src/lib/prisma.ts`.
 All foreign keys cascade on delete. Migrations, in order:
 `20261115150502_init`, `20261115160000_piece3_scan_events`,
 `20261115170000_piece4_flags`, `20261115180000_piece6_users_reports`,
-`20261115190000_piece8_categories`.
+`20261115190000_piece8_categories`,
+`20261229120000_brand_status_distributors`.
 
 Seed (`prisma/seed.ts`, run with `npx prisma db seed`) is idempotent. It
 creates the brand "Demo Drinks", three demo batches with 20 codes each of
