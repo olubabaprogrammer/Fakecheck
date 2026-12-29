@@ -12,6 +12,7 @@ import { categoryLabel } from "@/lib/categories";
 import { getCurrentBrand } from "@/lib/currentBrand";
 import { formatDate } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
+import { isEditableStatus, statusLabels } from "@/lib/verification";
 
 export const metadata = {
   title: "Brand dashboard | FakeCheck",
@@ -50,6 +51,7 @@ async function BrandContent() {
 
   const isPending = brand.status === "PENDING";
   const isRejected = brand.status === "REJECTED";
+  const isApproved = brand.status === "APPROVED";
 
   const [batches, totalCodes, totalScans, openFlags] = await Promise.all([
     prisma.batch.findMany({
@@ -87,7 +89,7 @@ async function BrandContent() {
                 statusBadgeStyle[brand.status] ?? "bg-white/15 text-ink"
               }`}
             >
-              {brand.status}
+              {brand.status.replace("_", " ")}
             </span>
           </div>
 
@@ -101,6 +103,18 @@ async function BrandContent() {
           QR sheets.
         </p>
       </header>
+
+      <p className="mt-6 rounded-xl border border-border px-4 py-3 text-sm text-muted-text">
+        Verification: {statusLabels[brand.status]}.{" "}
+        <Link
+          href="/brand/verification"
+          className="font-medium text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice"
+        >
+          {isEditableStatus(brand.status)
+            ? "Complete verification"
+            : "View verification"}
+        </Link>
+      </p>
 
       {/* Open KPI row */}
       <section
@@ -177,7 +191,7 @@ async function BrandContent() {
               {brand.name} has no batches yet.
             </p>
             <p className="text-sm leading-relaxed text-muted-text">
-              {isPending || isRejected
+              {!isApproved
                 ? "Batches can be created once the account is approved."
                 : "Use the form below to create your first batch. Codes are generated immediately and can be printed as a QR sheet."}
             </p>
@@ -230,7 +244,7 @@ async function BrandContent() {
       </section>
 
       {/* Create batch section */}
-      {!isPending && !isRejected && (
+      {isApproved && (
         <section
           id="create-batch"
           className="mt-12 border-t border-white/10 pt-8"

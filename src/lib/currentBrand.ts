@@ -1,10 +1,11 @@
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import type { BrandStatusValue } from "@/lib/verification";
 
 export type CurrentBrand = {
   id: string;
   name: string;
-  status: "PENDING" | "APPROVED" | "REJECTED";
+  status: BrandStatusValue;
 };
 
 /**
