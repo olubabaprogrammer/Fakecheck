@@ -92,7 +92,7 @@ async function BrandContent() {
           </div>
 
           <ButtonLink href="/brand/dashboard" variant="secondary" trailingArrow>
-            Statistics
+            Analytics
           </ButtonLink>
         </div>
 
@@ -177,8 +177,9 @@ async function BrandContent() {
               {brand.name} has no batches yet.
             </p>
             <p className="text-sm leading-relaxed text-muted-text">
-              Use the batch creation form below to create your first batch.
-              Codes are generated immediately and can be printed as a QR sheet.
+              {isPending || isRejected
+                ? "Batches can be created once the account is approved."
+                : "Use the form below to create your first batch. Codes are generated immediately and can be printed as a QR sheet."}
             </p>
           </div>
         ) : (

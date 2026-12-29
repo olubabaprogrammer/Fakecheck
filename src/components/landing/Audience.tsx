@@ -37,22 +37,6 @@ export function Audience() {
                   Log in
                 </a>
               </li>
-              <li>
-                <a
-                  href="/brand"
-                  className="landing-button landing-button--secondary"
-                >
-                  Manage batches
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/brand/dashboard"
-                  className="landing-button landing-button--secondary"
-                >
-                  Brand dashboard
-                </a>
-              </li>
             </ul>
           </article>
 
@@ -74,26 +58,8 @@ export function Audience() {
                   Regulator log in
                 </a>
               </li>
-              <li>
-                <a
-                  href="/regulator"
-                  className="landing-button landing-button--secondary"
-                >
-                  Regulator view
-                </a>
-              </li>
             </ul>
           </article>
-        </div>
-
-        <div className="audience__demo">
-          <p className="landing-eyebrow audience__demo-label">
-            Demo login emails
-          </p>
-          <p className="audience__demo-emails">
-            Brand: <span>brand@demo.test</span> · Regulator:{" "}
-            <span>regulator@demo.test</span>
-          </p>
         </div>
       </div>
     </section>

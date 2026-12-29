@@ -22,29 +22,9 @@ export function BrandShell({
   const navItems = [
     {
       href: "/brand",
-      label: "Dashboard",
-      active: pathname === "/brand",
-      icon: (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={1.75}
-          className="h-4 w-4 shrink-0"
-          aria-hidden="true"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5Z"
-          />
-        </svg>
-      ),
-    },
-    {
-      href: "/brand#batches",
       label: "Batches",
-      active: pathname.startsWith("/brand/batches"),
+      active:
+        pathname === "/brand" || pathname.startsWith("/brand/batches"),
       icon: (
         <svg
           viewBox="0 0 24 24"

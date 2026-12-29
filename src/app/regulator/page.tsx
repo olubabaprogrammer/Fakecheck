@@ -301,6 +301,7 @@ async function RegulatorData({
                 "Reports",
                 "Activity",
               ]}
+              empty="No activity for these filters."
             >
               {hotspots.map((row) => {
                 const total =
@@ -400,6 +401,7 @@ async function RegulatorData({
               "Details",
               "Resolved",
             ]}
+            empty="No flags for these filters."
           >
             {flags.map((flag) => (
               <tr

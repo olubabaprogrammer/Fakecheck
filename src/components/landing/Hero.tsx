@@ -90,7 +90,7 @@ export function Hero() {
                 <a href="/verify">Open full verify page</a>
               </li>
               <li>
-                <a href="/demo">Interactive Demo</a>
+                <a href="/report">Report a fake</a>
               </li>
             </ul>
           </div>

@@ -117,7 +117,7 @@
 
 .landing-root .hero__title-block {
   grid-column: 1 / 9;
-  grid-row: 1 / 3;
+  grid-row: 2;
   align-self: end;
 }
 
@@ -148,9 +148,9 @@
 }
 
 .landing-root .hero__lead-intro {
-  grid-column: 9 / 13;
+  grid-column: 1 / 6;
   grid-row: 1;
-  align-self: start;
+  align-self: end;
 }
 
 .landing-root .hero__lead {
@@ -281,7 +281,6 @@
     font-size: clamp(3.25rem, 7vw, 6rem);
   }
 
-  .landing-root .hero__lead-intro,
   .landing-root .hero__form {
     grid-column: 8 / 13;
   }
@@ -1442,8 +1441,7 @@ body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"]
 }
 
 .landing-root .audience__header,
-.landing-root .audience__halves,
-.landing-root .audience__demo {
+.landing-root .audience__halves {
   grid-column: 1 / -1;
 }
 
@@ -1489,25 +1487,6 @@ body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"]
   margin: 1.5rem 0 0;
   padding: 0;
   list-style: none;
-}
-
-.landing-root .audience__demo {
-  margin-top: 0.5rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--l-rule);
-}
-
-.landing-root .audience__demo-emails {
-  margin: 0.5rem 0 0;
-  color: var(--l-muted);
-  font-size: 0.8rem;
-  line-height: 1.45;
-}
-
-.landing-root .audience__demo-emails span {
-  color: var(--l-ink);
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  letter-spacing: 0.03em;
 }
 
 .landing-root .limits {
@@ -1659,7 +1638,7 @@ body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"]
   .landing-root .categories__item {
     padding: 0.3rem 0 0.3rem 1rem;
     border-left: 1px solid var(--l-rule);
-    font-size: clamp(1.6rem, 6.4vw, 4.5rem);
+    font-size: clamp(1.2rem, 5.6vw, 4.5rem);
     white-space: nowrap;
   }
 
@@ -1680,8 +1659,7 @@ body:has(.landing-root:not([style*="display: none"]):not([style*="display:none"]
   .landing-root .what-we-catch__intro,
   .landing-root .what-we-catch__grid,
   .landing-root .audience__header,
-  .landing-root .audience__halves,
-  .landing-root .audience__demo {
+  .landing-root .audience__halves {
     grid-column: 1 / -1;
   }
 

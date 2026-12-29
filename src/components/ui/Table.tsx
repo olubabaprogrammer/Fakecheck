@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Children, type ReactNode } from "react";
 
 export function Table({
   headers,
@@ -9,9 +9,9 @@ export function Table({
   children?: ReactNode;
   empty?: string;
 }) {
-  if (!children) {
+  if (Children.count(children) === 0) {
     return (
-      <p className="text-[15px] text-muted-text">
+      <p className="py-4 text-[15px] text-muted-text">
         {empty ?? "Nothing to show."}
       </p>
     );

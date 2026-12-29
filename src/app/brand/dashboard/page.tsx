@@ -346,6 +346,7 @@ async function BrandDashboard({
                   "Details",
                   "",
                 ]}
+                empty="No open flags. Nothing needs your attention."
               >
                 {flags.map((flag) => (
                   <tr

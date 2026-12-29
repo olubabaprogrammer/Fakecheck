@@ -85,14 +85,11 @@ export function DemoResult({
     <section
       className={`w-full rounded-xl border p-6 sm:p-7 ${verdict.surface}`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className={`flex items-center gap-3 ${verdict.text}`}>
-          <verdict.Icon className="h-7 w-7 shrink-0" />
-          <p className="text-3xl font-normal tracking-[-0.03em] sm:text-4xl">
-            {verdict.label}
-          </p>
-        </div>
-        <StatusBadge value={outcome.result} />
+      <div className={`flex items-center gap-3 ${verdict.text}`}>
+        <verdict.Icon className="h-7 w-7 shrink-0" />
+        <p className="text-3xl font-normal tracking-[-0.03em] sm:text-4xl">
+          {verdict.label}
+        </p>
       </div>
 
       <p className="mt-4 text-base leading-relaxed text-ink">
