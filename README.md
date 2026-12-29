@@ -154,14 +154,23 @@ A flag of the same type is not written twice for the same code within 24
 hours. All the numbers live in `detectionConfig` at the top of
 `src/lib/detection.ts`, one entry per product category.
 
+## Tests
+`npm test` runs the clone detection and attempt limit tests. The tests for
+simultaneous scans also need an empty local PostgreSQL with the migrations
+applied, given as `TEST_DATABASE_URL`; without it they are skipped. They
+refuse any database that is not on localhost.
+
 ## Known limits
 - The first fake scan can pass. If a clone is scanned before the real
   buyer, the clone looks genuine and the real buyer looks suspicious. The
   second scan is what exposes it.
-- The rate limit (10 verifications per minute per device, 5 signup attempts
-  per 10 minutes per device) lives in memory in one server process. It
-  resets on restart and is not shared between instances; a real deployment
-  needs Redis or the database.
+- The attempt limits for verify, login and signup (`src/lib/limits.ts`) live
+  in memory in one server process. They reset on restart and are not shared
+  between instances; a real deployment needs Redis or the database.
+- The limits count the address in `x-forwarded-for`. The host has to
+  overwrite that header, otherwise a visitor can fake it.
+- Somebody who knows a valid code can still burn it on purpose with three
+  requests without a cookie, because each one looks like a new device.
 - Device identity is a cookie, so clearing cookies or changing phones looks
   like a new buyer. That is exactly what multi-device detection reacts to.
 - Reports have no photo upload yet, and no email or notification.

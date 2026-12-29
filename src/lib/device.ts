@@ -10,25 +10,23 @@ export function newDeviceId(): string {
 }
 
 /**
- * A key that stands for "this browser" when a limit has to be counted per
- * device.
+ * The address a request came from, for counting attempts.
  *
- * The `fc_device` cookie is the usual answer, but it only exists for people
- * who already verified a code. For the others the address of the request is
- * used, so one browser cannot create endless accounts.
+ * The `fc_device` cookie cannot be used for that on its own: a script can
+ * leave it out, or send a new one, on every request.
+ *
+ * The header is only as good as the proxy in front of the app. The host has
+ * to overwrite `x-forwarded-for`; if it passes on what the visitor sent, the
+ * address can be faked.
  */
-export async function getClientKey(): Promise<string> {
-  const store = await cookies();
-  const deviceId = store.get(DEVICE_COOKIE)?.value;
-
-  if (deviceId) {
-    return `device:${deviceId}`;
-  }
-
+export async function getClientIp(): Promise<string> {
   const headerList = await headers();
   const forwarded = headerList.get("x-forwarded-for")?.split(",")[0]?.trim();
-  const ip =
-    forwarded || headerList.get("x-real-ip")?.trim() || "unknown";
 
-  return `ip:${ip}`;
+  return forwarded || headerList.get("x-real-ip")?.trim() || "unknown";
+}
+
+export async function getDeviceCookie(): Promise<string | null> {
+  const store = await cookies();
+  return store.get(DEVICE_COOKIE)?.value ?? null;
 }

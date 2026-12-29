@@ -1,4 +1,4 @@
-import { ScanResult } from "@/generated/prisma/client";
+import { Prisma, ScanResult } from "@/generated/prisma/client";
 
 import { evaluateScan, getDetectionConfig } from "@/lib/detection";
 import { prisma } from "@/lib/prisma";
@@ -150,39 +150,61 @@ export function isExpired(
  * Records one verification attempt, asks the clone detection for the result
  * and stores the scan, the new code status and the new flags in one
  * transaction.
+ *
+ * The row of the code is locked before anything is read. Scans of the same
+ * code are judged one after the other, so two people who scan a cloned code
+ * at the same moment cannot both be told it is genuine.
  */
 export async function processVerification(
   input: VerifyInput,
 ): Promise<VerifyOutcome> {
   const enteredCode = normalizeCode(input.code);
+
+  // Scans that wait for the lock need more than the default five seconds
+  // when many arrive at once.
+  return prisma.$transaction((tx) => judgeAndStore(tx, input, enteredCode), {
+    maxWait: 10_000,
+    timeout: 15_000,
+  });
+}
+
+async function judgeAndStore(
+  tx: Prisma.TransactionClient,
+  input: VerifyInput,
+  enteredCode: string,
+): Promise<VerifyOutcome> {
+  await tx.$queryRaw`SELECT "id" FROM "Code" WHERE "value" = ${enteredCode} FOR UPDATE`;
+
+  // Taken after the lock, so the times follow the order of judging.
   const scannedAt = new Date();
 
-  const code = await prisma.code.findUnique({
+  const code = await tx.code.findUnique({
     where: { value: enteredCode },
     include: { batch: { include: { brand: true } } },
   });
 
-  const [previousScans, notFoundScans] = await Promise.all([
-    code
-      ? prisma.scanEvent.findMany({
-          where: { codeId: code.id },
-          orderBy: { scannedAt: "asc" },
-          select: { deviceId: true, region: true, scannedAt: true },
-        })
-      : Promise.resolve([]),
-    prisma.scanEvent.findMany({
-      where: {
-        result: ScanResult.NOT_FOUND,
-        scannedAt: {
-          gte: new Date(
-            scannedAt.getTime() -
-              getDetectionConfig(code?.batch.category).notFoundSpikeWindowMs,
-          ),
+  const previousScans = code
+    ? await tx.scanEvent.findMany({
+        where: { codeId: code.id },
+        orderBy: { scannedAt: "asc" },
+        select: { deviceId: true, region: true, scannedAt: true },
+      })
+    : [];
+
+  // Only the rule for unknown codes looks at these.
+  const notFoundScans = code
+    ? []
+    : await tx.scanEvent.findMany({
+        where: {
+          result: ScanResult.NOT_FOUND,
+          scannedAt: {
+            gte: new Date(
+              scannedAt.getTime() - getDetectionConfig(null).notFoundSpikeWindowMs,
+            ),
+          },
         },
-      },
-      select: { enteredCode: true, region: true, scannedAt: true },
-    }),
-  ]);
+        select: { enteredCode: true, region: true, scannedAt: true },
+      });
 
   const outcome = evaluateScan({
     code: code
@@ -205,62 +227,60 @@ export async function processVerification(
     enteredCode,
   });
 
-  await prisma.$transaction(async (tx) => {
-    await tx.scanEvent.create({
-      data: {
+  await tx.scanEvent.create({
+    data: {
+      codeId: code?.id ?? null,
+      enteredCode,
+      deviceId: input.deviceId,
+      region: input.region ?? null,
+      lat: input.lat ?? null,
+      lng: input.lng ?? null,
+      result: outcome.result,
+      message: outcome.message,
+      scannedAt,
+    },
+  });
+
+  if (code) {
+    if (outcome.burnCode) {
+      await tx.code.update({
+        where: { id: code.id },
+        data: { status: "BURNED" },
+      });
+    } else if (code.status === "UNUSED") {
+      await tx.code.update({
+        where: { id: code.id },
+        data: { status: "CLAIMED", firstScannedAt: scannedAt },
+      });
+    }
+  }
+
+  for (const flag of outcome.flags) {
+    const duplicate = await tx.flag.findFirst({
+      where: {
+        type: flag.type,
         codeId: code?.id ?? null,
-        enteredCode,
-        deviceId: input.deviceId,
-        region: input.region ?? null,
-        lat: input.lat ?? null,
-        lng: input.lng ?? null,
-        result: outcome.result,
-        message: outcome.message,
-        scannedAt,
+        createdAt: {
+          gte: new Date(scannedAt.getTime() - FLAG_DUPLICATE_WINDOW_MS),
+        },
       },
+      select: { id: true },
     });
 
-    if (code) {
-      if (outcome.burnCode) {
-        await tx.code.update({
-          where: { id: code.id },
-          data: { status: "BURNED" },
-        });
-      } else if (code.status === "UNUSED") {
-        await tx.code.update({
-          where: { id: code.id },
-          data: { status: "CLAIMED", firstScannedAt: scannedAt },
-        });
-      }
+    if (duplicate) {
+      continue;
     }
 
-    for (const flag of outcome.flags) {
-      const duplicate = await tx.flag.findFirst({
-        where: {
-          type: flag.type,
-          codeId: code?.id ?? null,
-          createdAt: {
-            gte: new Date(scannedAt.getTime() - FLAG_DUPLICATE_WINDOW_MS),
-          },
-        },
-        select: { id: true },
-      });
-
-      if (duplicate) {
-        continue;
-      }
-
-      await tx.flag.create({
-        data: {
-          type: flag.type,
-          severity: flag.severity,
-          details: flag.details,
-          batchId: code?.batchId ?? null,
-          codeId: code?.id ?? null,
-        },
-      });
-    }
-  });
+    await tx.flag.create({
+      data: {
+        type: flag.type,
+        severity: flag.severity,
+        details: flag.details,
+        batchId: code?.batchId ?? null,
+        codeId: code?.id ?? null,
+      },
+    });
+  }
 
   const info: VerifyCodeInfo | null = code
     ? {

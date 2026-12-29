@@ -1,9 +1,30 @@
 export const RATE_LIMIT_MAX_REQUESTS = 10;
 export const RATE_LIMIT_WINDOW_MS = 60_000;
 
-type Bucket = { timestamps: number[] };
+type Bucket = { timestamps: number[]; windowMs: number };
 
 const buckets = new Map<string, Bucket>();
+
+const SWEEP_INTERVAL_MS = 60_000;
+let lastSweep = 0;
+
+/** Drops buckets that no longer count, so the map cannot grow forever. */
+function sweep(now: number) {
+  if (now - lastSweep < SWEEP_INTERVAL_MS) return;
+  lastSweep = now;
+
+  for (const [key, bucket] of buckets) {
+    const newest = bucket.timestamps[bucket.timestamps.length - 1];
+    if (newest === undefined || now - newest >= bucket.windowMs) {
+      buckets.delete(key);
+    }
+  }
+}
+
+/** Forgets the attempts of one key. */
+export function resetRateLimit(key: string) {
+  buckets.delete(key);
+}
 
 /**
  * Simple in-memory rate limit: at most `RATE_LIMIT_MAX_REQUESTS` requests per
@@ -25,7 +46,10 @@ export function checkRateLimit(
   const maxRequests = options.maxRequests ?? RATE_LIMIT_MAX_REQUESTS;
   const windowMs = options.windowMs ?? RATE_LIMIT_WINDOW_MS;
 
-  const bucket = buckets.get(key) ?? { timestamps: [] };
+  sweep(now);
+
+  const bucket = buckets.get(key) ?? { timestamps: [], windowMs };
+  bucket.windowMs = windowMs;
 
   bucket.timestamps = bucket.timestamps.filter(
     (timestamp) => now - timestamp < windowMs,

@@ -4,9 +4,10 @@ import { NextResponse } from "next/server";
 import {
   DEVICE_COOKIE,
   DEVICE_COOKIE_MAX_AGE,
+  getClientIp,
   newDeviceId,
 } from "@/lib/device";
-import { checkRateLimit } from "@/lib/rateLimit";
+import { limitVerify } from "@/lib/limits";
 import { parseVerifyBody, processVerification } from "@/lib/verify";
 
 export async function POST(request: Request) {
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
       ? parsed.data.deviceId
       : (existingDeviceId ?? newDeviceId());
 
-  const limit = checkRateLimit(deviceId);
+  const limit = limitVerify(await getClientIp(), deviceId);
   if (!limit.allowed) {
     const response = NextResponse.json(
       { error: "Too many verification attempts. Please wait a minute." },

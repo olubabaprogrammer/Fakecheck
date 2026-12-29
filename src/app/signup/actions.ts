@@ -4,9 +4,9 @@ import { hash } from "bcryptjs";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { getClientKey } from "@/lib/device";
+import { getClientIp, getDeviceCookie } from "@/lib/device";
+import { limitSignup } from "@/lib/limits";
 import { prisma } from "@/lib/prisma";
-import { checkRateLimit } from "@/lib/rateLimit";
 import {
   SESSION_COOKIE,
   createSessionToken,
@@ -19,20 +19,13 @@ import {
   type SignupActionState,
 } from "@/lib/signup";
 
-const SIGNUP_MAX_ATTEMPTS = 5;
-const SIGNUP_WINDOW_MS = 10 * 60 * 1000;
-
 const EMAIL_TAKEN = "That email address is already in use.";
 
 export async function signUp(
   _previous: SignupActionState,
   formData: FormData,
 ): Promise<SignupActionState> {
-  const clientKey = await getClientKey();
-  const limit = checkRateLimit(`signup:${clientKey}`, Date.now(), {
-    maxRequests: SIGNUP_MAX_ATTEMPTS,
-    windowMs: SIGNUP_WINDOW_MS,
-  });
+  const limit = limitSignup(await getClientIp(), await getDeviceCookie());
 
   if (!limit.allowed) {
     const minutes = Math.max(1, Math.ceil(limit.retryAfterSeconds / 60));
