@@ -21,7 +21,11 @@ export async function decideBrand(
   const decision = String(formData.get("decision") ?? "");
   const note = String(formData.get("note") ?? "");
 
-  const result = await reviewBrand({ brandId, decision, note });
+  // Anything but a plain number becomes a version no brand has.
+  const version = String(formData.get("expectedVersion") ?? "");
+  const expectedVersion = /^\d{1,9}$/.test(version) ? Number(version) : -1;
+
+  const result = await reviewBrand({ brandId, decision, note, expectedVersion });
   if (!result.ok) {
     return { ok: false, message: result.error };
   }

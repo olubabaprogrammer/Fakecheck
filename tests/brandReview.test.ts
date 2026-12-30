@@ -13,6 +13,8 @@ if (url && !["localhost", "127.0.0.1"].includes(new URL(url).hostname)) {
 process.env.DATABASE_URL = url ?? "postgres://127.0.0.1:1/none";
 
 const REVIEW_DECISIONS = ["APPROVED", "NEEDS_INFO", "REJECTED"] as const;
+const STALE =
+  "This brand changed while you were looking. Reload the page and review it again.";
 let checkReview: typeof import("@/lib/brandReview").checkReview;
 let reviewBrand: typeof import("@/lib/brandReview").reviewBrand;
 
@@ -42,8 +44,10 @@ const good = {
 describe("checkReview", () => {
   for (const status of ["NOT_SUBMITTED", "PENDING", "NEEDS_INFO", "APPROVED", "REJECTED"]) {
     for (const decision of REVIEW_DECISIONS) {
-      test(`${decision} on ${status} is ${status === "PENDING" ? "allowed" : "refused"}`, () => {
-        assert.equal(checkReview({ ...good, status, decision }).ok, status === "PENDING");
+      const allowed =
+        status === "PENDING" || (status === "APPROVED" && decision === "REJECTED");
+      test(`${decision} on ${status} is ${allowed ? "allowed" : "refused"}`, () => {
+        assert.equal(checkReview({ ...good, status, decision }).ok, allowed);
       });
     }
   }
@@ -66,6 +70,16 @@ describe("checkReview", () => {
       assert.equal(checkReview({ ...good, decision, note: "" }).ok, false);
       assert.equal(checkReview({ ...good, decision, note: "abcd" }).ok, false);
       assert.equal(checkReview({ ...good, decision, note: "abcde" }).ok, true);
+    }
+  });
+
+  test("rejecting an approved brand needs a regulator and a proper note", () => {
+    const withdraw = { ...good, status: "APPROVED", decision: "REJECTED" };
+    assert.equal(checkReview(withdraw).ok, true);
+    assert.equal(checkReview({ ...withdraw, documentKinds: [] }).ok, true);
+    assert.equal(checkReview({ ...withdraw, role: "BRAND" }).ok, false);
+    for (const note of ["", "abcd", "a".repeat(1001)]) {
+      assert.equal(checkReview({ ...withdraw, note }).ok, false);
     }
   });
 
@@ -95,7 +109,7 @@ describe("checkReview", () => {
 });
 
 test("reviewBrand refuses a wrong role before it uses the database", async () => {
-  const input = { brandId: "x", decision: "APPROVED", note: "" };
+  const input = { brandId: "x", decision: "APPROVED", note: "", expectedVersion: 0 };
   assert.equal((await reviewBrand(input, async () => null)).ok, false);
   assert.equal(
     (await reviewBrand(input, async () => ({ id: "x", role: "BRAND" }))).ok,
@@ -150,7 +164,7 @@ describe("reviewBrand", { skip: url ? false : "TEST_DATABASE_URL is not set" }, 
       const brandId = await createBrand(DOCUMENT_KINDS);
       const results = await Promise.all(
         ["APPROVED", "REJECTED", "NEEDS_INFO", "APPROVED"].map((decision) =>
-          reviewBrand({ brandId, decision, note: "A clear note" }, regulator),
+          reviewBrand({ brandId, decision, note: "A clear note", expectedVersion: 0 }, regulator),
         ),
       );
       const logs = await prisma.brandReviewLog.findMany({ where: { brandId } });
@@ -163,7 +177,10 @@ describe("reviewBrand", { skip: url ? false : "TEST_DATABASE_URL is not set" }, 
 
   test("a refused approval changes nothing", async () => {
     const brandId = await createBrand(["CAC_CERTIFICATE"]);
-    const result = await reviewBrand({ brandId, decision: "APPROVED", note: "" }, regulator);
+    const result = await reviewBrand(
+      { brandId, decision: "APPROVED", note: "", expectedVersion: 0 },
+      regulator,
+    );
     const brand = await prisma.brand.findUniqueOrThrow({
       where: { id: brandId },
       include: { verification: true, reviewLogs: true },
@@ -176,15 +193,59 @@ describe("reviewBrand", { skip: url ? false : "TEST_DATABASE_URL is not set" }, 
 
   test("a decision keeps the trimmed note and the reviewer", async () => {
     const brandId = await createBrand(DOCUMENT_KINDS);
-    await reviewBrand({ brandId, decision: "REJECTED", note: "  Wrong number \r\n" }, regulator);
+    await reviewBrand(
+      { brandId, decision: "REJECTED", note: "  Wrong number \r\n", expectedVersion: 0 },
+      regulator,
+    );
     const record = await prisma.brandVerification.findUniqueOrThrow({ where: { brandId } });
     assert.equal(record.reviewNote, "Wrong number");
     assert.equal(record.reviewedById, userId);
     assert.ok(record.reviewedAt);
   });
 
+  test("an approved brand can be rejected, once, and the log keeps what it was", async () => {
+    const brandId = await createBrand(DOCUMENT_KINDS);
+    const decide = (decision: string, expectedVersion: number, note = "A clear note") =>
+      reviewBrand({ brandId, decision, note, expectedVersion }, regulator);
+
+    assert.equal((await decide("APPROVED", 0)).ok, true);
+    assert.equal((await decide("APPROVED", 1)).ok, false);
+    assert.equal((await decide("NEEDS_INFO", 1)).ok, false);
+    assert.equal((await decide("REJECTED", 1, "  abc  ")).ok, false);
+    assert.equal((await decide("REJECTED", 1)).ok, true);
+    assert.deepEqual(await decide("REJECTED", 1), { ok: false, error: STALE });
+    assert.equal((await decide("REJECTED", 2)).ok, false);
+
+    const brand = await prisma.brand.findUniqueOrThrow({
+      where: { id: brandId },
+      include: { reviewLogs: { orderBy: { createdAt: "asc" } } },
+    });
+    assert.equal(brand.status, "REJECTED");
+    assert.equal(brand.reviewVersion, 2);
+    assert.deepEqual(
+      brand.reviewLogs.map((log) => [log.previousStatus, log.decision]),
+      [["PENDING", "APPROVED"], ["APPROVED", "REJECTED"]],
+    );
+  });
+
+  test("a stale version is refused and changes nothing", async () => {
+    const brandId = await createBrand(DOCUMENT_KINDS);
+    await prisma.brand.update({ where: { id: brandId }, data: { reviewVersion: 3 } });
+    for (const expectedVersion of [2, 4, -1]) {
+      const input = { brandId, decision: "APPROVED", note: "", expectedVersion };
+      assert.deepEqual(await reviewBrand(input, regulator), { ok: false, error: STALE });
+    }
+    const brand = await prisma.brand.findUniqueOrThrow({
+      where: { id: brandId },
+      include: { reviewLogs: true },
+    });
+    assert.equal(brand.status, "PENDING");
+    assert.equal(brand.reviewVersion, 3);
+    assert.equal(brand.reviewLogs.length, 0);
+  });
+
   test("an unknown brand is refused", async () => {
-    const input = { brandId: "nope", decision: "APPROVED", note: "" };
+    const input = { brandId: "nope", decision: "APPROVED", note: "", expectedVersion: 0 };
     assert.equal((await reviewBrand(input, regulator)).ok, false);
   });
 });

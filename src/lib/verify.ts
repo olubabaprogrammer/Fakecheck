@@ -1,5 +1,6 @@
 import { Prisma, ScanResult } from "@/generated/prisma/client";
 
+import { isBrandWithdrawn } from "@/lib/brandWithdrawal";
 import { evaluateScan, getDetectionConfig } from "@/lib/detection";
 import { prisma } from "@/lib/prisma";
 import { isRegion } from "@/lib/regions";
@@ -49,6 +50,34 @@ export type ParsedVerifyBody = {
   lng: number | null;
   deviceId: string | null;
 };
+
+export const BRAND_REJECTED_MESSAGE =
+  "This brand's registration was withdrawn by the regulator. Treat this pack with caution and consider reporting it.";
+
+/**
+ * Puts the warning about a withdrawn brand over the answer for the buyer. It
+ * is worked out on every check and never stored, so approving the brand again
+ * brings the normal answers back.
+ */
+export function withBrandWarning(
+  outcome: VerifyOutcome,
+  withdrawn: boolean,
+): VerifyOutcome {
+  if (!withdrawn || !outcome.code) return outcome;
+  return {
+    ...outcome,
+    result: ScanResult.SUSPICIOUS,
+    message: BRAND_REJECTED_MESSAGE,
+    flags: [
+      {
+        type: "BRAND_REJECTED",
+        severity: "HIGH",
+        details: "The regulator withdrew the registration of this brand.",
+      },
+      ...outcome.flags,
+    ],
+  };
+}
 
 /**
  * Codes are printed on packaging in any shape, so they are compared after
@@ -299,7 +328,7 @@ async function judgeAndStore(
       }
     : null;
 
-  return {
+  const answer: VerifyOutcome = {
     result: outcome.result,
     message: outcome.message,
     code: info,
@@ -309,4 +338,9 @@ async function judgeAndStore(
       details: flag.details,
     })),
   };
+
+  return withBrandWarning(
+    answer,
+    code ? await isBrandWithdrawn(tx, code.batch.brand) : false,
+  );
 }

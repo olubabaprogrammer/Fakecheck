@@ -28,6 +28,12 @@ const documentLabels = {
   NAFDAC_CERTIFICATE: "NAFDAC certificate",
 };
 
+/** For example "Rejected, was approved". */
+function describeDecision(decision: string, previousStatus: string): string {
+  const text = `${decision}, was ${previousStatus}`.replaceAll("_", " ").toLowerCase();
+  return text[0].toUpperCase() + text.slice(1);
+}
+
 const linkClassName =
   "font-medium text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice";
 const crumbClassName =
@@ -56,6 +62,16 @@ async function BrandReview({
   await connection();
   const { id } = await params;
 
+  // The version is read first: a change made while the rest is loading then
+  // makes the decision stale instead of going unnoticed.
+  const version = await prisma.brand.findUnique({
+    where: { id },
+    select: { reviewVersion: true },
+  });
+
+  // `src/proxy.ts` answers most unknown ids before the page starts.
+  if (!version) notFound();
+
   const [brand, documents, history] = await Promise.all([
     prisma.brand.findUnique({
       where: { id },
@@ -68,6 +84,7 @@ async function BrandReview({
       select: {
         id: true,
         decision: true,
+        previousStatus: true,
         note: true,
         createdAt: true,
         reviewer: { select: { email: true } },
@@ -75,7 +92,6 @@ async function BrandReview({
     }),
   ]);
 
-  // `src/proxy.ts` answers most unknown ids before the page starts.
   if (!brand) notFound();
 
   const record = brand.verification;
@@ -194,7 +210,11 @@ async function BrandReview({
           </div>
         </Card>
 
-        <ReviewActions brandId={brand.id} open={brand.status === "PENDING"} />
+        <ReviewActions
+          brandId={brand.id}
+          status={brand.status}
+          reviewVersion={version.reviewVersion}
+        />
 
         <Card title="Decision history">
           {history.length === 0 ? (
@@ -205,6 +225,11 @@ async function BrandReview({
                 <li key={entry.id} className="space-y-2 py-4 first:pt-0 last:pb-0">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <StatusBadge value={entry.decision.replace("_", " ")} />
+                    {entry.previousStatus ? (
+                      <p className="text-sm text-ink">
+                        {describeDecision(entry.decision, entry.previousStatus)}
+                      </p>
+                    ) : null}
                     <p className="text-sm break-all text-muted-text">
                       {entry.reviewer.email}, {formatDate(entry.createdAt)}
                     </p>

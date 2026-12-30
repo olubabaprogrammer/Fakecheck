@@ -69,14 +69,19 @@ export async function POST(request: Request) {
     uploadedAt: new Date(),
   };
 
-  const result = await changeWhileEditable(brandId, (tx) =>
-    tx.verificationDocument.upsert({
+  const result = await changeWhileEditable(brandId, async (tx) => {
+    await tx.brand.update({
+      where: { id: brandId },
+      data: { reviewVersion: { increment: 1 } },
+      select: { id: true },
+    });
+    return tx.verificationDocument.upsert({
       where: { brandId_kind: { brandId, kind } },
       create: { brandId, kind, ...stored },
       update: stored,
       select: documentInfoSelect,
-    }),
-  );
+    });
+  });
 
   if (!result.ok) {
     return fail("This verification can no longer be changed.", 409);

@@ -19,6 +19,9 @@ export type ReviewResult = { ok: true } | { ok: false; error: string };
 const ALREADY_REVIEWED =
   "This brand was already reviewed. Reload the page to see the decision.";
 
+const STALE_REVIEW =
+  "This brand changed while you were looking. Reload the page and review it again.";
+
 function refuse(error: string): { ok: false; error: string } {
   return { ok: false, error };
 }
@@ -45,7 +48,11 @@ export function checkReview(input: {
   if (input.status === "NOT_SUBMITTED") {
     return refuse("This brand has not submitted its verification yet.");
   }
-  if (input.status !== "PENDING") {
+  // An approved brand can only be rejected. Everything else needs PENDING.
+  const allowed =
+    input.status === "PENDING" ||
+    (input.status === "APPROVED" && input.decision === "REJECTED");
+  if (!allowed) {
     return refuse(ALREADY_REVIEWED);
   }
   if (input.note.length > NOTE_MAX_LENGTH) {
@@ -74,10 +81,16 @@ function cleanNote(note: string): string {
 
 /**
  * The only way to decide about a brand. It checks the session itself, so a
- * caller cannot forget to. `getUser` is there for the tests.
+ * caller cannot forget to. `expectedVersion` is the Brand.reviewVersion the
+ * regulator was shown. `getUser` is there for the tests.
  */
 export async function reviewBrand(
-  input: { brandId: string; decision: unknown; note: string },
+  input: {
+    brandId: string;
+    decision: unknown;
+    note: string;
+    expectedVersion: number;
+  },
   getUser: () => Promise<Pick<AuthUser, "id" | "role"> | null> = getCurrentUser,
 ): Promise<ReviewResult> {
   const user = await getUser();
@@ -85,7 +98,7 @@ export async function reviewBrand(
     return refuse("Only a regulator can review a brand.");
   }
 
-  const { brandId, decision } = input;
+  const { brandId, decision, expectedVersion } = input;
   const note = cleanNote(input.note);
 
   return prisma.$transaction(async (tx) => {
@@ -95,11 +108,13 @@ export async function reviewBrand(
       where: { id: brandId },
       select: {
         status: true,
+        reviewVersion: true,
         verification: true,
         documents: { select: { kind: true } },
       },
     });
     if (!brand) return refuse("This brand does not exist.");
+    if (brand.reviewVersion !== expectedVersion) return refuse(STALE_REVIEW);
 
     const values = Object.fromEntries(
       VERIFICATION_FIELDS.map((field) => [field, brand.verification?.[field] ?? ""]),
@@ -117,10 +132,10 @@ export async function reviewBrand(
     if (!isReviewDecision(decision)) return refuse("Choose a decision.");
 
     const updated = await tx.brand.updateMany({
-      where: { id: brandId, status: "PENDING" },
-      data: { status: decision },
+      where: { id: brandId, status: brand.status, reviewVersion: expectedVersion },
+      data: { status: decision, reviewVersion: { increment: 1 } },
     });
-    if (updated.count === 0) return refuse(ALREADY_REVIEWED);
+    if (updated.count === 0) return refuse(STALE_REVIEW);
 
     const review = {
       reviewNote: note || null,
@@ -133,7 +148,13 @@ export async function reviewBrand(
       update: review,
     });
     await tx.brandReviewLog.create({
-      data: { brandId, reviewerId: user.id, decision, note: note || null },
+      data: {
+        brandId,
+        reviewerId: user.id,
+        decision,
+        previousStatus: brand.status,
+        note: note || null,
+      },
     });
 
     return { ok: true as const };

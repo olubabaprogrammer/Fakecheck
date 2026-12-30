@@ -34,16 +34,29 @@ const choices = [
   },
 ] as const;
 
+const withdrawChoices = [
+  {
+    decision: "REJECTED",
+    label: "Reject brand",
+    question:
+      "This blocks the brand from creating new batches and marks all of its existing codes as suspicious for buyers until it is approved again. The reason is shown to the brand, not to buyers.",
+    confirm: "Yes, reject brand",
+    noteRequired: true,
+  },
+] as const;
+
 /**
  * Stays on the page after a decision, so the success message is still there
  * when the buttons are gone.
  */
 export function ReviewActions({
   brandId,
-  open,
+  status,
+  reviewVersion,
 }: {
   brandId: string;
-  open: boolean;
+  status: string;
+  reviewVersion: number;
 }) {
   const [state, formAction, pending] = useActionState<ReviewState, FormData>(
     decideBrand,
@@ -52,7 +65,18 @@ export function ReviewActions({
   const [decision, setDecision] = useState<string | null>(null);
   const [note, setNote] = useState("");
 
-  const choice = choices.find((item) => item.decision === decision);
+  // A new status has other buttons, so a half written decision is dropped.
+  const [shownStatus, setShownStatus] = useState(status);
+  if (status !== shownStatus) {
+    setShownStatus(status);
+    setDecision(null);
+    setNote("");
+  }
+
+  const withdrawing = status === "APPROVED";
+  const open = status === "PENDING" || withdrawing;
+  const available = withdrawing ? withdrawChoices : choices;
+  const choice = available.find((item) => item.decision === decision);
   const noteReady = !choice?.noteRequired || note.trim().length >= 5;
 
   if (!open && !state) return null;
@@ -62,7 +86,7 @@ export function ReviewActions({
       {open ? (
         <>
           <div className="flex flex-wrap gap-3">
-            {choices.map((item) => (
+            {available.map((item) => (
               <Button
                 key={item.decision}
                 type="button"
@@ -83,9 +107,16 @@ export function ReviewActions({
             >
               <input type="hidden" name="brandId" value={brandId} />
               <input type="hidden" name="decision" value={choice.decision} />
+              <input type="hidden" name="expectedVersion" value={reviewVersion} />
               <p className="text-[15px] text-ink">{choice.question}</p>
               <FormField
-                label={choice.noteRequired ? "Note to the brand" : "Note (optional)"}
+                label={
+                  withdrawing
+                    ? "Reason for the brand"
+                    : choice.noteRequired
+                      ? "Note to the brand"
+                      : "Note (optional)"
+                }
                 htmlFor="note"
                 hint={
                   choice.noteRequired

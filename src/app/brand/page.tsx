@@ -9,6 +9,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { Table } from "@/components/ui/Table";
 import { getCurrentUser } from "@/lib/auth";
 import { categoryLabel } from "@/lib/categories";
+import { isBrandWithdrawn } from "@/lib/brandWithdrawal";
 import { getCurrentBrand } from "@/lib/currentBrand";
 import { formatDate } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
@@ -51,7 +52,9 @@ async function BrandContent() {
 
   const isApproved = brand.status === "APPROVED";
 
-  const [batches, totalCodes, totalScans, openFlags] = await Promise.all([
+  const isRejected = brand.status === "REJECTED";
+
+  const [batches, totalCodes, totalScans, openFlags, withdrawn, review] = await Promise.all([
     prisma.batch.findMany({
       where: { brandId: brand.id },
       orderBy: { createdAt: "desc" },
@@ -61,6 +64,13 @@ async function BrandContent() {
     prisma.flag.count({
       where: { batch: { brandId: brand.id }, resolved: false },
     }),
+    isBrandWithdrawn(prisma, brand),
+    isRejected
+      ? prisma.brandVerification.findUnique({
+          where: { brandId: brand.id },
+          select: { reviewNote: true },
+        })
+      : null,
   ]);
 
   return (
@@ -109,17 +119,30 @@ async function BrandContent() {
             href="/brand/verification"
             className="font-medium text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice"
           >
-            {isEditableStatus(brand.status)
-              ? "Complete verification"
-              : "View verification"}
+            {isRejected
+              ? "Correct and resubmit"
+              : isEditableStatus(brand.status)
+                ? "Complete verification"
+                : "View verification"}
           </Link>
         </p>
         {isApproved ? null : (
           <p className="mt-1">
             You can create batches and codes once a regulator approves your
-            brand. Your existing batches and codes keep working.
+            brand.{" "}
+            {withdrawn
+              ? "Until then, buyers who check your existing codes see a warning."
+              : "Your existing batches and codes keep working."}
           </p>
         )}
+        {review?.reviewNote ? (
+          <div className="mt-3 border-t border-border pt-3">
+            <p className="font-medium text-ink">Note from the regulator</p>
+            <p className="mt-1 break-words whitespace-pre-wrap text-ink">
+              {review.reviewNote}
+            </p>
+          </div>
+        ) : null}
       </div>
 
       {/* Open KPI row */}

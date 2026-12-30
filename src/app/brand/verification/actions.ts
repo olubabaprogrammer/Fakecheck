@@ -56,7 +56,10 @@ export async function saveVerification(
     });
 
     if (submit) {
-      await tx.brand.update({ where: { id: brandId }, data: { status: "PENDING" } });
+      await tx.brand.update({
+        where: { id: brandId },
+        data: { status: "PENDING", reviewVersion: { increment: 1 } },
+      });
     }
     return "saved";
   });
@@ -72,7 +75,7 @@ export async function saveVerification(
     return { ok: false, errors: {}, message: "Upload both certificates first." };
   }
 
-  revalidatePath("/brand/verification");
+  revalidatePath("/brand", "layout");
   return {
     ok: true,
     errors: {},

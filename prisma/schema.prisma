@@ -77,16 +77,18 @@ enum ProductCategory {
 }
 
 model Brand {
-  id           String                 @id @default(cuid())
-  name         String
-  status       BrandStatus            @default(NOT_SUBMITTED)
-  createdAt    DateTime               @default(now())
-  batches      Batch[]
-  users        User[]
-  distributors Distributor[]
-  verification BrandVerification?
-  documents    VerificationDocument[]
-  reviewLogs   BrandReviewLog[]
+  id            String                 @id @default(cuid())
+  name          String
+  status        BrandStatus            @default(NOT_SUBMITTED)
+  createdAt     DateTime               @default(now())
+  batches       Batch[]
+  users         User[]
+  distributors  Distributor[]
+  verification  BrandVerification?
+  documents     VerificationDocument[]
+  reviewLogs    BrandReviewLog[]
+  /// Goes up with every submission, document upload and regulator decision.
+  reviewVersion Int                    @default(0)
 }
 
 enum BrandReviewDecision {
@@ -97,14 +99,15 @@ enum BrandReviewDecision {
 
 /// One row per decision of a regulator. Rows are never changed or deleted.
 model BrandReviewLog {
-  id         String              @id @default(cuid())
-  brandId    String
-  reviewerId String
-  decision   BrandReviewDecision
-  note       String?
-  createdAt  DateTime            @default(now())
-  brand      Brand               @relation(fields: [brandId], references: [id], onDelete: Restrict)
-  reviewer   User                @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
+  id             String              @id @default(cuid())
+  brandId        String
+  reviewerId     String
+  decision       BrandReviewDecision
+  previousStatus String?
+  note           String?
+  createdAt      DateTime            @default(now())
+  brand          Brand               @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  reviewer       User                @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
 
   @@index([brandId, createdAt])
   @@index([reviewerId])
