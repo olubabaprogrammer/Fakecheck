@@ -15,6 +15,7 @@ export const limitConfig = {
   loginPerIp: { maxRequests: 30, windowMs: 15 * MINUTE },
   signupPerDevice: { maxRequests: 5, windowMs: 10 * MINUTE },
   signupPerIp: { maxRequests: 20, windowMs: 10 * MINUTE },
+  uploadPerBrand: { maxRequests: 20, windowMs: 10 * MINUTE },
 };
 
 export type LimitResult = ReturnType<typeof checkRateLimit>;
@@ -76,4 +77,11 @@ export function limitSignup(
     now,
     limitConfig.signupPerDevice,
   );
+}
+
+export function limitUpload(
+  brandId: string,
+  now: number = Date.now(),
+): LimitResult {
+  return checkRateLimit(`upload:${brandId}`, now, limitConfig.uploadPerBrand);
 }

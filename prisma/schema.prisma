@@ -10,10 +10,19 @@ datasource db {
   provider = "postgresql"
 }
 
+/// Where a brand is in its verification. PENDING means "pending review".
+/// PENDING stays first: the regulator list sorts by this order.
 enum BrandStatus {
   PENDING
   APPROVED
   REJECTED
+  NOT_SUBMITTED
+  NEEDS_INFO
+}
+
+enum VerificationDocumentKind {
+  CAC_CERTIFICATE
+  NAFDAC_CERTIFICATE
 }
 
 enum CodeStatus {
@@ -68,13 +77,84 @@ enum ProductCategory {
 }
 
 model Brand {
-  id           String         @id @default(cuid())
-  name         String
-  status       BrandStatus    @default(PENDING)
-  createdAt    DateTime       @default(now())
-  batches      Batch[]
-  users        User[]
-  distributors Distributor[]
+  id                     String                 @id @default(cuid())
+  name                   String
+  status                 BrandStatus            @default(NOT_SUBMITTED)
+  createdAt              DateTime               @default(now())
+  batches                Batch[]
+  users                  User[]
+  distributors           Distributor[]
+  verification           BrandVerification?
+  documents              VerificationDocument[]
+  reviewLogs             BrandReviewLog[]
+  /// Goes up with every submission, document upload and regulator decision.
+  reviewVersion          Int                    @default(0)
+  /// Set when an approved brand edits its details, cleared by the next regulator decision.
+  changedSinceApprovalAt DateTime?
+}
+
+enum BrandReviewDecision {
+  APPROVED
+  REJECTED
+  NEEDS_INFO
+  /// Written when an approved brand changes its details. The actor is the brand user.
+  UPDATED
+  /// A regulator looked at such a change and keeps the brand approved.
+  KEEP_APPROVED
+}
+
+/// One row per decision of a regulator or update of an approved brand. Rows are never changed or deleted.
+model BrandReviewLog {
+  id             String              @id @default(cuid())
+  brandId        String
+  reviewerId     String
+  decision       BrandReviewDecision
+  previousStatus String?
+  note           String?
+  createdAt      DateTime            @default(now())
+  brand          Brand               @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  reviewer       User                @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
+
+  @@index([brandId, createdAt])
+  @@index([reviewerId])
+}
+
+/// What a brand sends in to be approved. The state itself is Brand.status.
+model BrandVerification {
+  id           String    @id @default(cuid())
+  brandId      String    @unique
+  companyName  String?
+  cacNumber    String?
+  tinNumber    String?
+  nafdacNumber String?
+  phone        String?
+  address      String?
+  website      String?
+  submittedAt  DateTime?
+  reviewNote   String?
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  brand        Brand     @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  reviewedBy   User?     @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([reviewedById])
+}
+
+/// Private files. Never select `data` in a list, only in the document route.
+model VerificationDocument {
+  id         String                   @id @default(cuid())
+  brandId    String
+  kind       VerificationDocumentKind
+  filename   String
+  mimeType   String
+  sizeBytes  Int
+  data       Bytes
+  uploadedAt DateTime                 @default(now())
+  brand      Brand                    @relation(fields: [brandId], references: [id], onDelete: Cascade)
+
+  @@unique([brandId, kind])
 }
 
 model Distributor {
@@ -109,30 +189,32 @@ model Shipment {
 }
 
 model User {
-  id            String       @id @default(cuid())
-  email         String       @unique
+  id            String              @id @default(cuid())
+  email         String              @unique
   passwordHash  String
   role          UserRole
   brandId       String?
   distributorId String?
-  createdAt     DateTime     @default(now())
-  brand         Brand?       @relation(fields: [brandId], references: [id], onDelete: Cascade)
-  distributor   Distributor? @relation(fields: [distributorId], references: [id], onDelete: Cascade)
+  createdAt     DateTime            @default(now())
+  brand         Brand?              @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  distributor   Distributor?        @relation(fields: [distributorId], references: [id], onDelete: Cascade)
+  reviews       BrandVerification[]
+  reviewLogs    BrandReviewLog[]
 
   @@index([brandId])
   @@index([distributorId])
 }
 
 model Report {
-  id           String          @id @default(cuid())
-  productName  String
-  shopName     String
-  region       String
-  description  String
-  codeEntered  String?
-  category     ProductCategory?
-  createdAt    DateTime        @default(now())
-  status       ReportStatus    @default(NEW)
+  id          String           @id @default(cuid())
+  productName String
+  shopName    String
+  region      String
+  description String
+  codeEntered String?
+  category    ProductCategory?
+  createdAt   DateTime         @default(now())
+  status      ReportStatus     @default(NEW)
 
   @@index([createdAt])
   @@index([status])

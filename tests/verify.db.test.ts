@@ -86,6 +86,55 @@ describe("processVerification", { skip: url ? false : "TEST_DATABASE_URL is not 
     }
   });
 
+  test("a rejected brand gets the warning until it is approved again", async () => {
+    const code = await newCode();
+    const NOTE = "Private reason 4711";
+    const scan = () => processVerification({ code, deviceId: "a" });
+    const user = await prisma.user.create({
+      data: { email: `${randomUUID()}@example.com`, passwordHash: "x", role: "REGULATOR" },
+    });
+    const decide = async (decision: "APPROVED" | "REJECTED") => {
+      await prisma.brand.update({ where: { id: brandId }, data: { status: decision } });
+      await prisma.brandReviewLog.create({
+        data: { brandId, reviewerId: user.id, decision, note: NOTE },
+      });
+    };
+
+    try {
+      await decide("APPROVED");
+      assert.equal((await scan()).result, "GENUINE");
+
+      await decide("REJECTED");
+      const warned = await scan();
+      assert.equal(warned.result, "SUSPICIOUS");
+      assert.match(warned.message, /withdrawn by the regulator/);
+      assert.deepEqual(warned.flags.map((flag) => [flag.type, flag.severity]), [
+        ["BRAND_REJECTED", "HIGH"],
+      ]);
+      const text = JSON.stringify(warned);
+      assert.ok(!text.includes(NOTE) && !text.includes(user.id) && !text.includes(user.email));
+
+      // Sending the verification in again does not lift the warning.
+      await prisma.brand.update({ where: { id: brandId }, data: { status: "PENDING" } });
+      assert.equal((await scan()).result, "SUSPICIOUS");
+
+      await decide("APPROVED");
+      const restored = await scan();
+      assert.equal(restored.result, "GENUINE");
+      assert.deepEqual(restored.flags, []);
+
+      const row = await prisma.code.findUniqueOrThrow({
+        where: { value: code },
+        include: { flags: true, scanEvents: true },
+      });
+      assert.equal(row.flags.length, 0);
+      assert.deepEqual(row.scanEvents.map((event) => event.result), Array(4).fill("GENUINE"));
+    } finally {
+      await prisma.brandReviewLog.deleteMany({ where: { brandId } });
+      await prisma.user.delete({ where: { id: user.id } });
+    }
+  });
+
   test("an unknown code is stored as not found", async () => {
     const code = randomUUID().replace(/-/g, "").toUpperCase();
     const outcome = await processVerification({ code, deviceId: "a" });

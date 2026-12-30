@@ -17,7 +17,7 @@ import { requireRegulatorUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 import { markReportReviewed } from "./actions";
-import { BrandApprovals } from "./brand-approvals";
+import { BrandVerificationCard } from "./brand-verification-card";
 
 export const metadata = {
   title: "Regulator | FakeCheck",
@@ -55,7 +55,7 @@ export default function RegulatorPage({
             <p className="text-[15px] text-muted-text">Loading brands...</p>
           }
         >
-          <BrandApprovals />
+          <BrandVerificationCard />
         </Suspense>
         <div className="border-t border-border pt-8">
           <Suspense

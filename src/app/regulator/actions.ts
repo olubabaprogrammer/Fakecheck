@@ -29,23 +29,3 @@ export async function markReportReviewed(formData: FormData) {
 
   revalidatePath("/regulator");
 }
-
-/**
- * Approves or rejects a brand. A regulator can change the decision later.
- * It only decides who can create batches: codes that already exist keep
- * verifying as before.
- */
-export async function setBrandStatus(formData: FormData) {
-  await requireRegulatorUser();
-
-  const brandId = String(formData.get("brandId") ?? "").trim();
-  const status = formData.get("status");
-  if (!brandId || (status !== "APPROVED" && status !== "REJECTED")) {
-    return;
-  }
-
-  // `updateMany` does nothing when the brand does not exist.
-  await prisma.brand.updateMany({ where: { id: brandId }, data: { status } });
-
-  revalidatePath("/regulator");
-}

@@ -4,23 +4,20 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 
 import { BatchForm } from "@/app/brand/batch-form";
+import { StatusCard } from "@/app/brand/status-card";
 import { BrandShell } from "@/components/brand/BrandShell";
 import { ButtonLink } from "@/components/ui/Button";
 import { Table } from "@/components/ui/Table";
 import { getCurrentUser } from "@/lib/auth";
 import { categoryLabel } from "@/lib/categories";
+import { isBrandWithdrawn } from "@/lib/brandWithdrawal";
 import { getCurrentBrand } from "@/lib/currentBrand";
 import { formatDate } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
+import { VERIFICATION_FIELDS } from "@/lib/verification";
 
 export const metadata = {
   title: "Brand dashboard | FakeCheck",
-};
-
-const statusBadgeStyle: Record<string, string> = {
-  APPROVED: "bg-[#9cc06a] text-[#071322]",
-  PENDING: "bg-[#f5b938] text-[#141613]",
-  REJECTED: "bg-[#eb8b71] text-[#141613]",
 };
 
 export default function BrandPage() {
@@ -48,10 +45,9 @@ async function BrandContent() {
     redirect("/login");
   }
 
-  const isPending = brand.status === "PENDING";
-  const isRejected = brand.status === "REJECTED";
+  const isApproved = brand.status === "APPROVED";
 
-  const [batches, totalCodes, totalScans, openFlags] = await Promise.all([
+  const [batches, totalCodes, totalScans, openFlags, withdrawn, record, documents] = await Promise.all([
     prisma.batch.findMany({
       where: { brandId: brand.id },
       orderBy: { createdAt: "desc" },
@@ -61,10 +57,23 @@ async function BrandContent() {
     prisma.flag.count({
       where: { batch: { brandId: brand.id }, resolved: false },
     }),
+    isBrandWithdrawn(prisma, brand),
+    prisma.brandVerification.findUnique({
+      where: { brandId: brand.id },
+      include: { brand: { select: { changedSinceApprovalAt: true } } },
+    }),
+    prisma.verificationDocument.count({ where: { brandId: brand.id } }),
   ]);
 
+  const hasDetails =
+    documents > 0 || VERIFICATION_FIELDS.some((field) => record?.[field]);
+
   return (
-    <BrandShell brandName={brand.name} userEmail={user.email}>
+    <BrandShell
+      brandName={brand.name}
+      userEmail={user.email}
+      status={brand.status}
+    >
       {/* Top breadcrumb + brand identity */}
       <header>
         <nav aria-label="Breadcrumb" className="mb-3 text-sm text-muted-text">
@@ -82,13 +91,6 @@ async function BrandContent() {
             <h1 className="text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
               {brand.name}
             </h1>
-            <span
-              className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold tracking-wide uppercase ${
-                statusBadgeStyle[brand.status] ?? "bg-white/15 text-ink"
-              }`}
-            >
-              {brand.status}
-            </span>
           </div>
 
           <ButtonLink href="/brand/dashboard" variant="secondary" trailingArrow>
@@ -101,6 +103,14 @@ async function BrandContent() {
           QR sheets.
         </p>
       </header>
+
+      <StatusCard
+        status={brand.status}
+        hasDetails={hasDetails}
+        withdrawn={withdrawn}
+        reviewNote={record?.reviewNote ?? null}
+        changedSinceApprovalAt={record?.brand.changedSinceApprovalAt ?? null}
+      />
 
       {/* Open KPI row */}
       <section
@@ -133,33 +143,6 @@ async function BrandContent() {
         </div>
       </section>
 
-      {/* Pending / rejected notice */}
-      {isPending && (
-        <div className="mt-8 rounded-xl border border-white/10 border-l-4 border-l-[#f5b938] bg-[#07101f]/90 p-5">
-          <p className="text-sm font-semibold text-[#f5b938]">
-            Verification pending regulator review
-          </p>
-          <p className="mt-1.5 text-sm leading-relaxed text-muted-text">
-            Your brand account has been registered and is currently pending
-            verification by regulatory authorities. Batch creation and QR
-            generation features are restricted until an official approval is
-            granted.
-          </p>
-        </div>
-      )}
-
-      {isRejected && (
-        <div className="mt-8 rounded-xl border border-white/10 border-l-4 border-l-terracotta bg-[#07101f]/90 p-5">
-          <p className="text-sm font-semibold text-terracotta-text">
-            Account verification rejected
-          </p>
-          <p className="mt-1.5 text-sm leading-relaxed text-muted-text">
-            Your brand verification was rejected by regulatory authorities. You
-            cannot create production batches or generate authenticity codes.
-          </p>
-        </div>
-      )}
-
       {/* Production batches full-width table */}
       <section id="batches" className="mt-10">
         <div className="mb-4 flex items-baseline justify-between gap-2">
@@ -177,7 +160,7 @@ async function BrandContent() {
               {brand.name} has no batches yet.
             </p>
             <p className="text-sm leading-relaxed text-muted-text">
-              {isPending || isRejected
+              {!isApproved
                 ? "Batches can be created once the account is approved."
                 : "Use the form below to create your first batch. Codes are generated immediately and can be printed as a QR sheet."}
             </p>
@@ -230,7 +213,7 @@ async function BrandContent() {
       </section>
 
       {/* Create batch section */}
-      {!isPending && !isRejected && (
+      {isApproved && (
         <section
           id="create-batch"
           className="mt-12 border-t border-white/10 pt-8"
