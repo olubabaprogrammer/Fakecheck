@@ -20,6 +20,11 @@ export type VerificationErrors = Partial<Record<VerificationField, string>>;
 export const DOCUMENT_KINDS = ["CAC_CERTIFICATE", "NAFDAC_CERTIFICATE"] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 
+export const documentLabels: Record<DocumentKind, string> = {
+  CAC_CERTIFICATE: "CAC certificate",
+  NAFDAC_CERTIFICATE: "NAFDAC certificate",
+};
+
 /** What a list or a page may know about a document. Never the file itself. */
 export type DocumentInfo = {
   id: string;
@@ -48,6 +53,26 @@ export function isEditableStatus(status: string): boolean {
   return (
     status === "NOT_SUBMITTED" || status === "NEEDS_INFO" || status === "REJECTED"
   );
+}
+
+const fieldNames: Record<VerificationField, string> = {
+  companyName: "company name",
+  cacNumber: "CAC number",
+  tinNumber: "tax ID",
+  nafdacNumber: "NAFDAC number",
+  phone: "phone",
+  address: "address",
+  website: "website",
+};
+
+/** The names of the fields that differ, never what is in them. */
+export function changedFieldNames(
+  before: Partial<Record<VerificationField, string | null>>,
+  after: VerificationValues,
+): string[] {
+  return VERIFICATION_FIELDS.filter(
+    (field) => (before[field] ?? "").trim() !== after[field].trim(),
+  ).map((field) => fieldNames[field]);
 }
 
 export function isDocumentKind(value: unknown): value is DocumentKind {

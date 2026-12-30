@@ -26,7 +26,7 @@ const explanations: Record<BrandStatusValue, string> = {
   NOT_SUBMITTED:
     "Fill in your company details and upload both certificates, then submit them for review. You can save a draft and finish later.",
   PENDING:
-    "Your details are with the regulator. They cannot be changed during the review.",
+    "Waiting for regulator review. Your details cannot be changed until then.",
   NEEDS_INFO:
     "The regulator needs more information. Update your details and submit again.",
   APPROVED: "Your brand is approved.",
@@ -71,7 +71,11 @@ async function VerificationContent() {
       : null;
 
   return (
-    <BrandShell brandName={brand.name} userEmail={user.email}>
+    <BrandShell
+      brandName={brand.name}
+      userEmail={user.email}
+      status={brand.status}
+    >
       <header className="border-b border-border pb-7">
         <nav aria-label="Breadcrumb" className="mb-3 text-sm text-muted-text">
           <Link
@@ -116,7 +120,13 @@ async function VerificationContent() {
         key={brand.status}
         initialValues={values}
         initialDocuments={documents}
-        editable={isEditableStatus(brand.status)}
+        mode={
+          brand.status === "APPROVED"
+            ? "approved"
+            : isEditableStatus(brand.status)
+              ? "editable"
+              : "locked"
+        }
       />
     </BrandShell>
   );

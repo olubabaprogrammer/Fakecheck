@@ -77,27 +77,33 @@ enum ProductCategory {
 }
 
 model Brand {
-  id            String                 @id @default(cuid())
-  name          String
-  status        BrandStatus            @default(NOT_SUBMITTED)
-  createdAt     DateTime               @default(now())
-  batches       Batch[]
-  users         User[]
-  distributors  Distributor[]
-  verification  BrandVerification?
-  documents     VerificationDocument[]
-  reviewLogs    BrandReviewLog[]
+  id                     String                 @id @default(cuid())
+  name                   String
+  status                 BrandStatus            @default(NOT_SUBMITTED)
+  createdAt              DateTime               @default(now())
+  batches                Batch[]
+  users                  User[]
+  distributors           Distributor[]
+  verification           BrandVerification?
+  documents              VerificationDocument[]
+  reviewLogs             BrandReviewLog[]
   /// Goes up with every submission, document upload and regulator decision.
-  reviewVersion Int                    @default(0)
+  reviewVersion          Int                    @default(0)
+  /// Set when an approved brand edits its details, cleared by the next regulator decision.
+  changedSinceApprovalAt DateTime?
 }
 
 enum BrandReviewDecision {
   APPROVED
   REJECTED
   NEEDS_INFO
+  /// Written when an approved brand changes its details. The actor is the brand user.
+  UPDATED
+  /// A regulator looked at such a change and keeps the brand approved.
+  KEEP_APPROVED
 }
 
-/// One row per decision of a regulator. Rows are never changed or deleted.
+/// One row per decision of a regulator or update of an approved brand. Rows are never changed or deleted.
 model BrandReviewLog {
   id             String              @id @default(cuid())
   brandId        String

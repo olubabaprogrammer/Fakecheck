@@ -3,18 +3,17 @@
 import { useState, useTransition, type FormEvent } from "react";
 
 import { saveVerification } from "@/app/brand/verification/actions";
+import { Checklist } from "@/app/brand/verification/checklist";
+import { DocumentField, DocumentView } from "@/app/brand/verification/document-field";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { FormField, inputClassName } from "@/components/ui/FormField";
 import {
   DOCUMENT_KINDS,
-  formatFileSize,
   hasVerificationErrors,
-  MAX_DOCUMENT_BYTES,
   validateVerification,
   VERIFICATION_FIELDS,
   type DocumentInfo,
-  type DocumentKind,
   type VerificationErrors,
   type VerificationField,
   type VerificationValues,
@@ -60,22 +59,26 @@ const fields: Record<
   },
 };
 
-const documentLabels: Record<DocumentKind, string> = {
-  CAC_CERTIFICATE: "CAC certificate",
-  NAFDAC_CERTIFICATE: "NAFDAC certificate",
-};
+/**
+ * `editable` is a draft that can be submitted, `locked` is under review and
+ * `approved` can be switched to editing and saves at once.
+ */
+export type VerificationMode = "editable" | "locked" | "approved";
 
 export function VerificationForm({
   initialValues,
   initialDocuments,
-  editable,
+  mode,
 }: {
   initialValues: VerificationValues;
   initialDocuments: DocumentInfo[];
-  editable: boolean;
+  mode: VerificationMode;
 }) {
   const [values, setValues] = useState(initialValues);
   const [documents, setDocuments] = useState(initialDocuments);
+  // What the server has, to go back to when an update is cancelled.
+  const [saved, setSaved] = useState(initialValues);
+  const [updating, setUpdating] = useState(false);
   const [errors, setErrors] = useState<VerificationErrors>({});
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [uploading, setUploading] = useState(0);
@@ -89,9 +92,14 @@ export function VerificationForm({
     event.preventDefault();
     const submitter = (event.nativeEvent as SubmitEvent)
       .submitter as HTMLButtonElement | null;
-    const intent = submitter?.value === "submit" ? "submit" : "draft";
+    const intent =
+      mode === "approved"
+        ? "update"
+        : submitter?.value === "submit"
+          ? "submit"
+          : "draft";
 
-    const found = validateVerification(values, intent);
+    const found = validateVerification(values, intent === "draft" ? "draft" : "submit");
     setErrors(found);
     if (hasVerificationErrors(found)) {
       setMessage({ ok: false, text: "Please check the marked fields." });
@@ -108,15 +116,53 @@ export function VerificationForm({
         const result = await saveVerification(formData);
         setErrors(result.errors);
         setMessage({ ok: result.ok, text: result.message });
+        if (result.ok) {
+          setSaved(values);
+          setUpdating(false);
+        }
       } catch {
         setMessage({ ok: false, text: "Could not save. Please try again." });
       }
     });
   }
 
-  if (!editable) {
+  function stopUpdating() {
+    setValues(saved);
+    setErrors({});
+    setMessage(null);
+    setUpdating(false);
+  }
+
+  const checklist = (
+    <Checklist values={values} storedKinds={documents.map((item) => item.kind)} />
+  );
+  const status = (
+    <p
+      role="status"
+      className={`text-sm ${message?.ok ? "text-moss-text" : "text-terracotta-text"}`}
+    >
+      {message?.text}
+    </p>
+  );
+
+  if (mode === "locked" || (mode === "approved" && !updating)) {
     return (
       <div className="mt-8 grid gap-6">
+        {mode === "approved" ? (
+          <div className="flex flex-wrap items-center gap-4">
+            <Button
+              type="button"
+              onClick={() => {
+                setMessage(null);
+                setUpdating(true);
+              }}
+            >
+              Update details
+            </Button>
+            {status}
+          </div>
+        ) : null}
+        {checklist}
         <Card title="Company details">
           <dl className="grid gap-5 sm:grid-cols-2">
             {VERIFICATION_FIELDS.map((field) => (
@@ -134,14 +180,11 @@ export function VerificationForm({
         <Card title="Documents">
           <div className="grid gap-5 sm:grid-cols-2">
             {DOCUMENT_KINDS.map((kind) => (
-              <div key={kind} className="min-w-0">
-                <p className="text-[13px] text-muted-text">
-                  {documentLabels[kind]}
-                </p>
-                <StoredDocument
-                  document={documents.find((item) => item.kind === kind)}
-                />
-              </div>
+              <DocumentView
+                key={kind}
+                kind={kind}
+                document={documents.find((item) => item.kind === kind)}
+              />
             ))}
           </div>
         </Card>
@@ -151,6 +194,13 @@ export function VerificationForm({
 
   return (
     <form onSubmit={save} noValidate className="mt-8 grid gap-6">
+      {mode === "approved" ? (
+        <p className="rounded-xl border border-amber/30 bg-amber/15 p-4 text-[15px] text-ink">
+          Changes apply immediately and the regulator will see that you updated
+          your details after approval.
+        </p>
+      ) : null}
+      {checklist}
       <Card title="Company details">
         <div className="grid gap-5 sm:grid-cols-2">
           {VERIFICATION_FIELDS.map((field) => (
@@ -200,130 +250,43 @@ export function VerificationForm({
 
       <div>
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" value="draft" variant="secondary" disabled={pending}>
-            Save draft
-          </Button>
-          <Button
-            type="submit"
-            value="submit"
-            disabled={!complete || pending || uploading > 0}
-          >
-            Submit for review
-          </Button>
+          {mode === "approved" ? (
+            <>
+              <Button type="submit" disabled={!complete || pending || uploading > 0}>
+                {pending ? "Saving..." : "Save changes"}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={pending || uploading > 0}
+                onClick={stopUpdating}
+              >
+                Close
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button type="submit" value="draft" variant="secondary" disabled={pending}>
+                Save draft
+              </Button>
+              <Button
+                type="submit"
+                value="submit"
+                disabled={!complete || pending || uploading > 0}
+              >
+                Submit for review
+              </Button>
+            </>
+          )}
         </div>
         {!complete ? (
           <p className="mt-3 text-sm text-muted-text">
-            Fill in all required fields and upload both certificates to submit.
+            Fill in all required fields and upload both certificates
+            {mode === "approved" ? " to save" : " to submit"}.
           </p>
         ) : null}
-        <p
-          role="status"
-          className={`mt-3 text-sm ${message?.ok ? "text-moss-text" : "text-terracotta-text"}`}
-        >
-          {message?.text}
-        </p>
+        <div className="mt-3">{status}</div>
       </div>
     </form>
-  );
-}
-
-function StoredDocument({ document }: { document?: DocumentInfo }) {
-  if (!document) {
-    return <p className="mt-1 text-[15px] text-ink">Not uploaded</p>;
-  }
-
-  return (
-    <p className="mt-1 text-[15px] break-all text-ink">
-      {document.filename}{" "}
-      <span className="text-sm text-muted-text">
-        ({formatFileSize(document.sizeBytes)})
-      </span>{" "}
-      <a
-        href={`/api/verification-documents/${document.id}`}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={`Open ${documentLabels[document.kind]}`}
-        className="font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice"
-      >
-        Open
-      </a>
-    </p>
-  );
-}
-
-/** Uploads as soon as a file is chosen; a new file replaces the old one. */
-function DocumentField({
-  kind,
-  document,
-  onBusy,
-  onStored,
-}: {
-  kind: DocumentKind;
-  document?: DocumentInfo;
-  onBusy: (busy: boolean) => void;
-  onStored: (document: DocumentInfo) => void;
-}) {
-  const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState(false);
-
-  async function upload(input: HTMLInputElement) {
-    const file = input.files?.[0];
-    if (!file) return;
-
-    setError(undefined);
-    if (file.size > MAX_DOCUMENT_BYTES) {
-      setError("The file is larger than 5 MB.");
-      input.value = "";
-      return;
-    }
-
-    const body = new FormData();
-    body.set("kind", kind);
-    body.set("file", file);
-
-    setBusy(true);
-    onBusy(true);
-    try {
-      const response = await fetch("/api/verification-documents", {
-        method: "POST",
-        body,
-      });
-      const result = await response.json();
-      if (response.ok) onStored(result.document);
-      else setError(result.error);
-    } catch {
-      setError("The upload failed. Please try again.");
-    } finally {
-      input.value = "";
-      setBusy(false);
-      onBusy(false);
-    }
-  }
-
-  return (
-    <div className="min-w-0">
-      <FormField
-        label={documentLabels[kind]}
-        htmlFor={kind}
-        hint="PDF, JPG or PNG, 5 MB at most. A new file replaces the old one."
-        error={error}
-      >
-        <input
-          id={kind}
-          type="file"
-          accept="application/pdf,image/jpeg,image/png"
-          disabled={busy}
-          onChange={(event) => upload(event.currentTarget)}
-          className={`${inputClassName} min-w-0 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-1 file:text-sm file:text-ink`}
-        />
-      </FormField>
-      {busy ? (
-        <p role="status" className="mt-1 text-sm text-muted-text">
-          Uploading...
-        </p>
-      ) : (
-        <StoredDocument document={document} />
-      )}
-    </div>
   );
 }

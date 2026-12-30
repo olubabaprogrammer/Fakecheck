@@ -5,12 +5,18 @@ import { Suspense } from "react";
 
 import { ReviewActions } from "@/app/regulator/brands/[id]/review-actions";
 import { Card } from "@/components/ui/Card";
+import { AlertTriangleIcon } from "@/components/ui/Icons";
 import { PageShell } from "@/components/ui/PageShell";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { requireRegulatorUser } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
-import { DOCUMENT_KINDS, formatFileSize, isHttpUrl } from "@/lib/verification";
+import {
+  DOCUMENT_KINDS,
+  documentLabels,
+  formatFileSize,
+  isHttpUrl,
+} from "@/lib/verification";
 import { getDocumentInfos } from "@/lib/verificationStore";
 
 export const metadata = {
@@ -23,9 +29,10 @@ const PUBLIC_REGISTERS = [
   { label: "NAFDAC Greenbook", url: "https://greenbook.nafdac.gov.ng/" },
 ];
 
-const documentLabels = {
-  CAC_CERTIFICATE: "CAC certificate",
-  NAFDAC_CERTIFICATE: "NAFDAC certificate",
+/** Entries of an approved brand that stayed approved. */
+const specialLabels: Record<string, string | undefined> = {
+  UPDATED: "Updated by brand",
+  KEEP_APPROVED: "Kept approved",
 };
 
 /** For example "Rejected, was approved". */
@@ -75,7 +82,13 @@ async function BrandReview({
   const [brand, documents, history] = await Promise.all([
     prisma.brand.findUnique({
       where: { id },
-      select: { id: true, name: true, status: true, verification: true },
+      select: {
+        id: true,
+        name: true,
+        status: true,
+        changedSinceApprovalAt: true,
+        verification: true,
+      },
     }),
     getDocumentInfos(id),
     prisma.brandReviewLog.findMany({
@@ -96,6 +109,9 @@ async function BrandReview({
 
   const record = brand.verification;
   const website = record?.website;
+  const changedAt =
+    brand.status === "APPROVED" ? brand.changedSinceApprovalAt : null;
+  const lastUpdate = history.find((entry) => entry.decision === "UPDATED");
   const details = [
     ["Company name", record?.companyName],
     ["Account name", brand.name],
@@ -129,6 +145,26 @@ async function BrandReview({
       }
     >
       <div className="grid gap-6">
+        {changedAt ? (
+          <section
+            aria-label="Updated since approval"
+            className="rounded-xl border border-amber/30 bg-amber/15 p-4"
+          >
+            <h2 className="flex items-center gap-2 text-[15px] font-medium text-amber-text">
+              <AlertTriangleIcon className="h-4 w-4 shrink-0" />
+              <span>
+                This brand updated its details after approval on{" "}
+                {formatDate(changedAt)}
+              </span>
+            </h2>
+            {lastUpdate?.note ? (
+              <p className="mt-1 text-[15px] text-ink">
+                {lastUpdate.note}. Every update is listed in the history below.
+              </p>
+            ) : null}
+          </section>
+        ) : null}
+
         <Card title="Company details">
           <dl className="grid gap-5 sm:grid-cols-2">
             {details.map(([label, value]) => (
@@ -214,6 +250,7 @@ async function BrandReview({
           brandId={brand.id}
           status={brand.status}
           reviewVersion={version.reviewVersion}
+          changedSinceApproval={changedAt !== null}
         />
 
         <Card title="Decision history">
@@ -224,14 +261,20 @@ async function BrandReview({
               {history.map((entry) => (
                 <li key={entry.id} className="space-y-2 py-4 first:pt-0 last:pb-0">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <StatusBadge value={entry.decision.replace("_", " ")} />
-                    {entry.previousStatus ? (
+                    <StatusBadge
+                      value={
+                        specialLabels[entry.decision] ??
+                        entry.decision.replace("_", " ")
+                      }
+                    />
+                    {entry.previousStatus && !specialLabels[entry.decision] ? (
                       <p className="text-sm text-ink">
                         {describeDecision(entry.decision, entry.previousStatus)}
                       </p>
                     ) : null}
                     <p className="text-sm break-all text-muted-text">
-                      {entry.reviewer.email}, {formatDate(entry.createdAt)}
+                      {entry.decision === "UPDATED" ? "by brand" : entry.reviewer.email},{" "}
+                      {formatDate(entry.createdAt)}
                     </p>
                   </div>
                   {entry.note ? (

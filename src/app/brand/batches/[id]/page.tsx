@@ -77,7 +77,11 @@ async function BatchDetails({ params }: { params: Promise<{ id: string }> }) {
   ) as Record<(typeof STATUS_ORDER)[number], number>;
 
   return (
-    <BrandShell brandName={brand.name} userEmail={user.email}>
+    <BrandShell
+      brandName={brand.name}
+      userEmail={user.email}
+      status={brand.status}
+    >
       <header className="border-b border-border pb-7">
         <nav aria-label="Breadcrumb" className="mb-3 text-sm text-muted-text">
           <Link

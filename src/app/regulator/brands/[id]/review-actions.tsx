@@ -34,6 +34,14 @@ const choices = [
   },
 ] as const;
 
+const keepChoice = {
+  decision: "KEEP_APPROVED",
+  label: "Keep approved",
+  question: "Keep this brand approved? Its update is then marked as reviewed.",
+  confirm: "Yes, keep approved",
+  noteRequired: false,
+} as const;
+
 const withdrawChoices = [
   {
     decision: "REJECTED",
@@ -53,10 +61,12 @@ export function ReviewActions({
   brandId,
   status,
   reviewVersion,
+  changedSinceApproval,
 }: {
   brandId: string;
   status: string;
   reviewVersion: number;
+  changedSinceApproval: boolean;
 }) {
   const [state, formAction, pending] = useActionState<ReviewState, FormData>(
     decideBrand,
@@ -65,17 +75,21 @@ export function ReviewActions({
   const [decision, setDecision] = useState<string | null>(null);
   const [note, setNote] = useState("");
 
-  // A new status has other buttons, so a half written decision is dropped.
-  const [shownStatus, setShownStatus] = useState(status);
-  if (status !== shownStatus) {
-    setShownStatus(status);
+  // The brand changed or was decided: a half written decision is dropped.
+  const [shownVersion, setShownVersion] = useState(reviewVersion);
+  if (reviewVersion !== shownVersion) {
+    setShownVersion(reviewVersion);
     setDecision(null);
     setNote("");
   }
 
   const withdrawing = status === "APPROVED";
   const open = status === "PENDING" || withdrawing;
-  const available = withdrawing ? withdrawChoices : choices;
+  const available = !withdrawing
+    ? choices
+    : changedSinceApproval
+      ? [keepChoice, ...withdrawChoices]
+      : withdrawChoices;
   const choice = available.find((item) => item.decision === decision);
   const noteReady = !choice?.noteRequired || note.trim().length >= 5;
 
@@ -90,7 +104,11 @@ export function ReviewActions({
               <Button
                 key={item.decision}
                 type="button"
-                variant={item.decision === "APPROVED" ? "primary" : "secondary"}
+                variant={
+                  item.decision === "APPROVED" || item.decision === "KEEP_APPROVED"
+                    ? "primary"
+                    : "secondary"
+                }
                 aria-expanded={item.decision === decision}
                 disabled={pending}
                 onClick={() => setDecision(item.decision)}
@@ -111,7 +129,7 @@ export function ReviewActions({
               <p className="text-[15px] text-ink">{choice.question}</p>
               <FormField
                 label={
-                  withdrawing
+                  withdrawing && choice.noteRequired
                     ? "Reason for the brand"
                     : choice.noteRequired
                       ? "Note to the brand"

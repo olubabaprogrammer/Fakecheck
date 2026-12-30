@@ -16,7 +16,13 @@ export const metadata = {
 
 const BRANDS_LIMIT = 100;
 
-const tabs: { status: BrandStatusValue; label: string; empty: string }[] = [
+/** Approved brands that changed their details after a regulator approved them. */
+const UPDATED_WHERE = {
+  status: "APPROVED",
+  changedSinceApprovalAt: { not: null },
+} as const;
+
+const tabs: { status: BrandStatusValue | "UPDATED"; label: string; empty: string }[] = [
   {
     status: "PENDING",
     label: "Pending review",
@@ -28,6 +34,11 @@ const tabs: { status: BrandStatusValue; label: string; empty: string }[] = [
     empty: "No brands have been asked for more information.",
   },
   { status: "APPROVED", label: "Approved", empty: "No approved brands yet." },
+  {
+    status: "UPDATED",
+    label: "Updated since approval",
+    empty: "No approved brand has changed its details.",
+  },
   { status: "REJECTED", label: "Rejected", empty: "No rejected brands." },
   {
     status: "NOT_SUBMITTED",
@@ -67,6 +78,15 @@ export default function BrandsPage({
   );
 }
 
+function RowBadges({ status, updated }: { status: string; updated: boolean }) {
+  return (
+    <span className="flex flex-wrap gap-2">
+      <StatusBadge value={status} />
+      {updated ? <StatusBadge value="Updated since approval" /> : null}
+    </span>
+  );
+}
+
 async function BrandList({
   searchParams,
 }: Pick<PageProps<"/regulator/brands">, "searchParams">) {
@@ -76,17 +96,20 @@ async function BrandList({
   const query = await searchParams;
   const tab = tabs.find((item) => item.status === query.status) ?? tabs[0];
 
-  const [groups, brands] = await Promise.all([
+  const [groups, updated, brands] = await Promise.all([
     prisma.brand.groupBy({ by: ["status"], _count: { _all: true } }),
+    prisma.brand.count({ where: UPDATED_WHERE }),
     prisma.brand.findMany({
-      where: { status: tab.status },
+      where: tab.status === "UPDATED" ? UPDATED_WHERE : { status: tab.status },
       orderBy:
         tab.status === "PENDING"
           ? [
               { verification: { submittedAt: { sort: "asc", nulls: "first" } } },
               { createdAt: "asc" },
             ]
-          : [
+          : tab.status === "UPDATED"
+            ? [{ changedSinceApprovalAt: "asc" }]
+            : [
               { verification: { submittedAt: { sort: "desc", nulls: "last" } } },
               { createdAt: "desc" },
             ],
@@ -95,19 +118,23 @@ async function BrandList({
         id: true,
         name: true,
         status: true,
+        changedSinceApprovalAt: true,
         verification: { select: { companyName: true, submittedAt: true } },
       },
     }),
   ]);
 
   const countOf = (status: string) =>
-    groups.find((group) => group.status === status)?._count._all ?? 0;
+    status === "UPDATED"
+      ? updated
+      : (groups.find((group) => group.status === status)?._count._all ?? 0);
   const total = countOf(tab.status);
 
   const rows = brands.map((brand) => ({
     id: brand.id,
     name: brand.verification?.companyName || brand.name,
     status: brand.status.replace("_", " "),
+    updated: brand.status === "APPROVED" && brand.changedSinceApprovalAt !== null,
     submitted: brand.verification?.submittedAt
       ? formatDate(brand.verification.submittedAt)
       : "-",
@@ -140,7 +167,7 @@ async function BrandList({
             <li key={row.id} className="space-y-2 py-4">
               <div className="flex items-start justify-between gap-3">
                 <p className="min-w-0 font-medium break-words text-ink">{row.name}</p>
-                <StatusBadge value={row.status} />
+                <RowBadges status={row.status} updated={row.updated} />
               </div>
               <p className="text-sm text-muted-text">Submitted: {row.submitted}</p>
               <Link
@@ -163,7 +190,7 @@ async function BrandList({
                 {row.submitted}
               </td>
               <td className="px-4 py-3">
-                <StatusBadge value={row.status} />
+                <RowBadges status={row.status} updated={row.updated} />
               </td>
               <td className="px-4 py-3 text-right">
                 <Link

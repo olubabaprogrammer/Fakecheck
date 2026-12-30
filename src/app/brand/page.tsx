@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 
 import { BatchForm } from "@/app/brand/batch-form";
+import { StatusCard } from "@/app/brand/status-card";
 import { BrandShell } from "@/components/brand/BrandShell";
 import { ButtonLink } from "@/components/ui/Button";
 import { Table } from "@/components/ui/Table";
@@ -13,16 +14,10 @@ import { isBrandWithdrawn } from "@/lib/brandWithdrawal";
 import { getCurrentBrand } from "@/lib/currentBrand";
 import { formatDate } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
-import { isEditableStatus, statusLabels } from "@/lib/verification";
+import { VERIFICATION_FIELDS } from "@/lib/verification";
 
 export const metadata = {
   title: "Brand dashboard | FakeCheck",
-};
-
-const statusBadgeStyle: Record<string, string> = {
-  APPROVED: "bg-[#9cc06a] text-[#071322]",
-  PENDING: "bg-[#f5b938] text-[#141613]",
-  REJECTED: "bg-[#eb8b71] text-[#141613]",
 };
 
 export default function BrandPage() {
@@ -52,9 +47,7 @@ async function BrandContent() {
 
   const isApproved = brand.status === "APPROVED";
 
-  const isRejected = brand.status === "REJECTED";
-
-  const [batches, totalCodes, totalScans, openFlags, withdrawn, review] = await Promise.all([
+  const [batches, totalCodes, totalScans, openFlags, withdrawn, record, documents] = await Promise.all([
     prisma.batch.findMany({
       where: { brandId: brand.id },
       orderBy: { createdAt: "desc" },
@@ -65,16 +58,22 @@ async function BrandContent() {
       where: { batch: { brandId: brand.id }, resolved: false },
     }),
     isBrandWithdrawn(prisma, brand),
-    isRejected
-      ? prisma.brandVerification.findUnique({
-          where: { brandId: brand.id },
-          select: { reviewNote: true },
-        })
-      : null,
+    prisma.brandVerification.findUnique({
+      where: { brandId: brand.id },
+      include: { brand: { select: { changedSinceApprovalAt: true } } },
+    }),
+    prisma.verificationDocument.count({ where: { brandId: brand.id } }),
   ]);
 
+  const hasDetails =
+    documents > 0 || VERIFICATION_FIELDS.some((field) => record?.[field]);
+
   return (
-    <BrandShell brandName={brand.name} userEmail={user.email}>
+    <BrandShell
+      brandName={brand.name}
+      userEmail={user.email}
+      status={brand.status}
+    >
       {/* Top breadcrumb + brand identity */}
       <header>
         <nav aria-label="Breadcrumb" className="mb-3 text-sm text-muted-text">
@@ -92,13 +91,6 @@ async function BrandContent() {
             <h1 className="text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
               {brand.name}
             </h1>
-            <span
-              className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold tracking-wide uppercase ${
-                statusBadgeStyle[brand.status] ?? "bg-white/15 text-ink"
-              }`}
-            >
-              {brand.status.replace("_", " ")}
-            </span>
           </div>
 
           <ButtonLink href="/brand/dashboard" variant="secondary" trailingArrow>
@@ -112,38 +104,13 @@ async function BrandContent() {
         </p>
       </header>
 
-      <div className="mt-6 rounded-xl border border-border px-4 py-3 text-sm text-muted-text">
-        <p>
-          Verification: {statusLabels[brand.status]}.{" "}
-          <Link
-            href="/brand/verification"
-            className="font-medium text-ink underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice"
-          >
-            {isRejected
-              ? "Correct and resubmit"
-              : isEditableStatus(brand.status)
-                ? "Complete verification"
-                : "View verification"}
-          </Link>
-        </p>
-        {isApproved ? null : (
-          <p className="mt-1">
-            You can create batches and codes once a regulator approves your
-            brand.{" "}
-            {withdrawn
-              ? "Until then, buyers who check your existing codes see a warning."
-              : "Your existing batches and codes keep working."}
-          </p>
-        )}
-        {review?.reviewNote ? (
-          <div className="mt-3 border-t border-border pt-3">
-            <p className="font-medium text-ink">Note from the regulator</p>
-            <p className="mt-1 break-words whitespace-pre-wrap text-ink">
-              {review.reviewNote}
-            </p>
-          </div>
-        ) : null}
-      </div>
+      <StatusCard
+        status={brand.status}
+        hasDetails={hasDetails}
+        withdrawn={withdrawn}
+        reviewNote={record?.reviewNote ?? null}
+        changedSinceApprovalAt={record?.brand.changedSinceApprovalAt ?? null}
+      />
 
       {/* Open KPI row */}
       <section

@@ -24,24 +24,33 @@ export async function getDocumentInfos(brandId: string): Promise<DocumentInfo[]>
   }));
 }
 
-/**
- * Runs a change only while the brand may still edit its verification. The
- * brand row is locked, so nothing can change after it was submitted.
- */
-export async function changeWhileEditable<T>(
+/** Runs a change only while the brand may still edit its verification. */
+export function changeWhileEditable<T>(
   brandId: string,
   change: (tx: Prisma.TransactionClient) => Promise<T>,
+) {
+  return changeBrand(brandId, isEditableStatus, change);
+}
+
+/**
+ * Runs a change only in the statuses that `allows` accepts. The brand row is
+ * locked, so the status cannot change in between.
+ */
+export async function changeBrand<T>(
+  brandId: string,
+  allows: (status: string) => boolean,
+  change: (tx: Prisma.TransactionClient, status: string) => Promise<T>,
 ): Promise<{ ok: true; value: T } | { ok: false }> {
   return prisma.$transaction(
     async (tx) => {
       const [brand] = await tx.$queryRaw<{ status: string }[]>`
         SELECT "status"::text AS "status" FROM "Brand" WHERE "id" = ${brandId} FOR UPDATE`;
 
-      if (!brand || !isEditableStatus(brand.status)) {
+      if (!brand || !allows(brand.status)) {
         return { ok: false as const };
       }
 
-      return { ok: true as const, value: await change(tx) };
+      return { ok: true as const, value: await change(tx, brand.status) };
     },
     // A file of 5 MB can take a while to reach the database.
     { maxWait: 10_000, timeout: 30_000 },

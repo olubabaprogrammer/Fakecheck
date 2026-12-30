@@ -5,14 +5,37 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { logout } from "@/app/login/actions";
+import {
+  isEditableStatus,
+  statusLabels,
+  type BrandStatusValue,
+} from "@/lib/verification";
+
+/** The status in words, and a marker when the brand has to do something. */
+function VerificationState({ status }: { status: BrandStatusValue }) {
+  return (
+    <span className="flex flex-wrap items-center gap-1.5">
+      <span className="rounded-md border border-current/40 px-1.5 py-0.5 text-[11px] leading-tight font-medium">
+        {status === "NEEDS_INFO" ? "Needs info" : statusLabels[status]}
+      </span>
+      {isEditableStatus(status) ? (
+        <span className="rounded-md bg-amber px-1.5 py-0.5 text-[11px] leading-tight font-semibold text-[#141613]">
+          Action needed
+        </span>
+      ) : null}
+    </span>
+  );
+}
 
 export function BrandShell({
   brandName,
   userEmail,
+  status,
   children,
 }: {
   brandName: string;
   userEmail: string;
+  status: BrandStatusValue;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -56,6 +79,28 @@ export function BrandShell({
             strokeLinecap="round"
             strokeLinejoin="round"
             d="M4 20h16M7 16v-5M12 16V7M17 16v-8"
+          />
+        </svg>
+      ),
+    },
+    {
+      href: "/brand/verification",
+      label: "Verification",
+      active: pathname === "/brand/verification",
+      state: <VerificationState status={status} />,
+      icon: (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.75}
+          className="h-4 w-4 shrink-0"
+          aria-hidden="true"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6zM9 12l2 2 4-4"
           />
         </svg>
       ),
@@ -117,7 +162,7 @@ export function BrandShell({
             <Link
               key={item.label}
               href={item.href}
-              className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice ${
                 item.active
                   ? "bg-[#2563EB] text-white"
                   : "text-muted-text hover:bg-white/[0.06] hover:text-ink"
@@ -125,6 +170,7 @@ export function BrandShell({
             >
               {item.icon}
               <span>{item.label}</span>
+              {item.state}
             </Link>
           ))}
         </nav>
@@ -155,7 +201,10 @@ export function BrandShell({
                 }`}
               >
                 {item.icon}
-                <span>{item.label}</span>
+                <span className="min-w-0 space-y-1.5">
+                  <span className="block">{item.label}</span>
+                  {item.state}
+                </span>
               </Link>
             ))}
           </nav>

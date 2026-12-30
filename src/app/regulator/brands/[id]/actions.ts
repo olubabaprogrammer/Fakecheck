@@ -9,6 +9,7 @@ export type ReviewState = { ok: boolean; message: string } | null;
 const successMessages: Record<ReviewDecision, string> = {
   APPROVED: "Brand approved. It can now create batches.",
   NEEDS_INFO: "Request sent. The brand can see your note and submit again.",
+  KEEP_APPROVED: "The brand stays approved. Its update is marked as reviewed.",
   REJECTED: "Brand rejected. The brand can see your note.",
 };
 

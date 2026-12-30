@@ -35,6 +35,7 @@ const values: VerificationValues = {
 const good = {
   role: "REGULATOR",
   status: "PENDING",
+  changedSinceApproval: false,
   decision: "APPROVED",
   note: "Looks fine",
   values,
@@ -51,6 +52,24 @@ describe("checkReview", () => {
       });
     }
   }
+
+  test("keeping approved needs an approved brand with an update", () => {
+    const keep = { ...good, decision: "KEEP_APPROVED", note: "" };
+    for (const status of ["NOT_SUBMITTED", "PENDING", "NEEDS_INFO", "APPROVED", "REJECTED"]) {
+      for (const changedSinceApproval of [true, false]) {
+        assert.equal(
+          checkReview({ ...keep, status, changedSinceApproval }).ok,
+          status === "APPROVED" && changedSinceApproval,
+          `${status} ${changedSinceApproval}`,
+        );
+      }
+    }
+    const allowed = { ...keep, status: "APPROVED", changedSinceApproval: true };
+    assert.equal(checkReview({ ...allowed, role: "BRAND" }).ok, false);
+    assert.equal(checkReview({ ...allowed, note: "a".repeat(1001) }).ok, false);
+    assert.equal(checkReview({ ...allowed, decision: "REJECTED", note: "A reason" }).ok, true);
+    assert.equal(checkReview({ ...allowed, decision: "UPDATED" }).ok, false);
+  });
 
   test("only a regulator can decide", () => {
     for (const role of ["BRAND", "ADMIN", null]) {
@@ -242,6 +261,43 @@ describe("reviewBrand", { skip: url ? false : "TEST_DATABASE_URL is not set" }, 
     assert.equal(brand.status, "PENDING");
     assert.equal(brand.reviewVersion, 3);
     assert.equal(brand.reviewLogs.length, 0);
+  });
+
+  test("keep approved clears the flag once and needs the current version", async () => {
+    const brandId = await createBrand(DOCUMENT_KINDS);
+    await prisma.brand.update({
+      where: { id: brandId },
+      data: { status: "APPROVED", changedSinceApprovalAt: new Date(), reviewVersion: 4 },
+    });
+    const keep = (expectedVersion: number) =>
+      reviewBrand({ brandId, decision: "KEEP_APPROVED", note: "", expectedVersion }, regulator);
+
+    assert.deepEqual(await keep(3), { ok: false, error: STALE });
+    assert.equal((await keep(4)).ok, true);
+    assert.deepEqual(await keep(4), { ok: false, error: STALE });
+    assert.equal((await keep(5)).ok, false);
+
+    const brand = await prisma.brand.findUniqueOrThrow({
+      where: { id: brandId },
+      include: { reviewLogs: true },
+    });
+    assert.equal(brand.status, "APPROVED");
+    assert.equal(brand.changedSinceApprovalAt, null);
+    assert.equal(brand.reviewVersion, 5);
+    assert.deepEqual(brand.reviewLogs.map((log) => log.decision), ["KEEP_APPROVED"]);
+  });
+
+  test("rejecting an updated brand clears the flag", async () => {
+    const brandId = await createBrand(DOCUMENT_KINDS);
+    await prisma.brand.update({
+      where: { id: brandId },
+      data: { status: "APPROVED", changedSinceApprovalAt: new Date() },
+    });
+    const input = { brandId, decision: "REJECTED", note: "A clear note", expectedVersion: 0 };
+    assert.equal((await reviewBrand(input, regulator)).ok, true);
+    const brand = await prisma.brand.findUniqueOrThrow({ where: { id: brandId } });
+    assert.equal(brand.status, "REJECTED");
+    assert.equal(brand.changedSinceApprovalAt, null);
   });
 
   test("an unknown brand is refused", async () => {

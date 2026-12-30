@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth";
+import { storeDocument } from "@/lib/approvedUpdate";
 import { limitUpload } from "@/lib/limits";
 import {
   detectFileType,
@@ -8,7 +9,6 @@ import {
   MAX_DOCUMENT_BYTES,
   sanitizeFilename,
 } from "@/lib/verification";
-import { changeWhileEditable, documentInfoSelect } from "@/lib/verificationStore";
 
 /** Room for the other parts of the multipart body. */
 const FORM_OVERHEAD_BYTES = 64 * 1024;
@@ -61,30 +61,15 @@ export async function POST(request: Request) {
     return fail("This is not a real PDF, JPG or PNG file.", 415);
   }
 
-  const stored = {
+  const result = await storeDocument({ brandId, userId: user.id }, kind, {
     filename: sanitizeFilename(file.name, type.extension),
     mimeType: type.mimeType,
     sizeBytes: data.byteLength,
     data,
-    uploadedAt: new Date(),
-  };
-
-  const result = await changeWhileEditable(brandId, async (tx) => {
-    await tx.brand.update({
-      where: { id: brandId },
-      data: { reviewVersion: { increment: 1 } },
-      select: { id: true },
-    });
-    return tx.verificationDocument.upsert({
-      where: { brandId_kind: { brandId, kind } },
-      create: { brandId, kind, ...stored },
-      update: stored,
-      select: documentInfoSelect,
-    });
   });
 
-  if (!result.ok) {
+  if (!result) {
     return fail("This verification can no longer be changed.", 409);
   }
-  return NextResponse.json({ document: result.value });
+  return NextResponse.json(result);
 }

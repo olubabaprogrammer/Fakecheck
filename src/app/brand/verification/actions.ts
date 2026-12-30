@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { saveApprovedDetails } from "@/lib/approvedUpdate";
 import { requireBrandUser } from "@/lib/auth";
 import {
   DOCUMENT_KINDS,
@@ -19,12 +20,27 @@ export type VerificationActionResult = {
   message: string;
 };
 
+const updateResults = {
+  saved: { ok: true, message: "Changes saved." },
+  unchanged: { ok: true, message: "Nothing changed." },
+  "missing-documents": { ok: false, message: "Upload both certificates first." },
+  "not-approved": {
+    ok: false,
+    message: "The status of your brand changed. Reload the page.",
+  },
+};
+
 /** The values of this form are private: do not log them. */
 export async function saveVerification(
   formData: FormData,
 ): Promise<VerificationActionResult> {
-  const { brandId } = await requireBrandUser();
-  const submit = formData.get("intent") === "submit";
+  const { brandId, id: userId } = await requireBrandUser();
+  const intent = formData.get("intent");
+  const submit = intent === "submit";
+  const update = intent === "update";
+  if (!submit && !update && intent !== "draft") {
+    return { ok: false, errors: {}, message: "Could not save. Please try again." };
+  }
 
   const values = Object.fromEntries(
     VERIFICATION_FIELDS.map((field) => [
@@ -33,9 +49,15 @@ export async function saveVerification(
     ]),
   ) as VerificationValues;
 
-  const errors = validateVerification(values, submit ? "submit" : "draft");
+  const errors = validateVerification(values, submit || update ? "submit" : "draft");
   if (hasVerificationErrors(errors)) {
     return { ok: false, errors, message: "Please check the marked fields." };
+  }
+
+  if (update) {
+    const outcome = await saveApprovedDetails({ brandId, userId }, values);
+    if (outcome === "saved") revalidatePath("/brand", "layout");
+    return { errors: {}, ...updateResults[outcome] };
   }
 
   const data = Object.fromEntries(

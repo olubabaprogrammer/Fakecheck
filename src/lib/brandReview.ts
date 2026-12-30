@@ -8,7 +8,12 @@ import {
   type VerificationValues,
 } from "@/lib/verification";
 
-export const REVIEW_DECISIONS = ["APPROVED", "NEEDS_INFO", "REJECTED"] as const;
+export const REVIEW_DECISIONS = [
+  "APPROVED",
+  "NEEDS_INFO",
+  "REJECTED",
+  "KEEP_APPROVED",
+] as const;
 export type ReviewDecision = (typeof REVIEW_DECISIONS)[number];
 
 export const NOTE_MIN_LENGTH = 5;
@@ -34,6 +39,8 @@ export function isReviewDecision(value: unknown): value is ReviewDecision {
 export function checkReview(input: {
   role: string | null;
   status: string;
+  /** An approved brand changed its details and nobody looked yet. */
+  changedSinceApproval: boolean;
   decision: unknown;
   note: string;
   values: VerificationValues;
@@ -48,16 +55,24 @@ export function checkReview(input: {
   if (input.status === "NOT_SUBMITTED") {
     return refuse("This brand has not submitted its verification yet.");
   }
-  // An approved brand can only be rejected. Everything else needs PENDING.
-  const allowed =
-    input.status === "PENDING" ||
-    (input.status === "APPROVED" && input.decision === "REJECTED");
+  // An approved brand can only be rejected, or kept approved after it changed
+  // its details. Everything else needs PENDING.
+  const keep = input.decision === "KEEP_APPROVED";
+  if (keep && input.status === "APPROVED" && !input.changedSinceApproval) {
+    return refuse("This brand has no update to review.");
+  }
+  const allowed = keep
+    ? input.status === "APPROVED"
+    : input.status === "PENDING" ||
+      (input.status === "APPROVED" && input.decision === "REJECTED");
   if (!allowed) {
     return refuse(ALREADY_REVIEWED);
   }
   if (input.note.length > NOTE_MAX_LENGTH) {
     return refuse(`The note must be ${NOTE_MAX_LENGTH} characters or fewer.`);
   }
+
+  if (keep) return { ok: true };
 
   if (input.decision !== "APPROVED") {
     return input.note.length < NOTE_MIN_LENGTH
@@ -109,6 +124,7 @@ export async function reviewBrand(
       select: {
         status: true,
         reviewVersion: true,
+        changedSinceApprovalAt: true,
         verification: true,
         documents: { select: { kind: true } },
       },
@@ -123,6 +139,7 @@ export async function reviewBrand(
     const check = checkReview({
       role: user.role,
       status: brand.status,
+      changedSinceApproval: brand.changedSinceApprovalAt !== null,
       decision,
       note,
       values,
@@ -133,7 +150,12 @@ export async function reviewBrand(
 
     const updated = await tx.brand.updateMany({
       where: { id: brandId, status: brand.status, reviewVersion: expectedVersion },
-      data: { status: decision, reviewVersion: { increment: 1 } },
+      data: {
+        status: decision === "KEEP_APPROVED" ? "APPROVED" : decision,
+        // Every decision covers the changes made so far.
+        changedSinceApprovalAt: null,
+        reviewVersion: { increment: 1 },
+      },
     });
     if (updated.count === 0) return refuse(STALE_REVIEW);
 
